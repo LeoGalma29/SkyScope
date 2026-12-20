@@ -1,0 +1,16 @@
+SkyScope - tracker voli per Windows (Electron)
+
+1. Installa Node.js LTS da https://nodejs.org
+2. Apri un terminale nella cartella e lancia:
+     npm install
+     npm start          (avvia l'app)
+     npm run build      (crea l'eseguibile .exe portable in dist/)
+
+Note: dati OpenSky anonimi = aggiornamento ogni 20 s e limite giornaliero di richieste.
+Per limiti più alti, registra un account gratuito su opensky-network.org.
+
+--- Foto, rotta e orari ---
+- Foto: Planespotters.net (hex e registrazione), airport-data.com e adsbdb, con galleria e crediti.
+- Rotta e tipo di aeromobile: adsbdb.com (gratuito, senza chiave).
+- Orari schedulati e reali: servono una chiave AeroDataBox (RapidAPI, piano gratuito disponibile).
+  Incollala nel campo in basso nel pannello laterale: viene salvata solo sul tuo PC.
