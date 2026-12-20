@@ -18,4 +18,4 @@ Live positions come from the OpenSky Network. Routes and aircraft details come f
 Good to know
 SkyScope is an independent project and is not affiliated with Flightradar24 or any of the data providers above. Coverage depends on community-operated receivers, so some areas and some flights may have gaps. Free OpenSky access has daily limits, and some details, such as photos, age or schedules, are not available for every aircraft.
 
-Requirements: Windows 10 or later and an internet connection.
+Requirements: Windows 10 or later, an internet connection and an OpenSky API key.
