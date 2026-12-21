@@ -51,10 +51,44 @@ function flightShape(f) {
 }
 
 // ---- orari schedulati/reali per singolo volo (AeroDataBox, richiede chiave RapidAPI) ----
-async function getSchedule(hex, key) {
+// ---- scelta della tratta corretta ----
+// Lo stesso aereo fa più voli al giorno: si sceglie quello in corso adesso, non il primo della lista.
+const toMs = (t) => t ? Date.parse(String(t).replace(' ', 'T')) : NaN;
+const rad = (d) => d * Math.PI / 180;
+function km(a, b) {
+  const dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(x));
+}
+// un aereo in volo deve trovarsi ragionevolmente "tra" partenza e arrivo
+function onTheWay(pos, from, to) {
+  if (!pos || pos.ground || !from || !to) return true;
+  const d = km(from, to);
+  if (!(d > 20)) return true;
+  return km(pos, from) + km(pos, to) <= d * 1.35 + 80;
+}
+const locOf = (x) => (x && typeof x.lat === 'number' && typeof x.lon === 'number') ? { lat: x.lat, lon: x.lon } : null;
+function pickLeg(list, now, pos) {
+  const t = (l) => toMs(l?.runwayTime?.local || l?.actualTime?.local || l?.revisedTime?.local || l?.scheduledTime?.local);
+  let best = null, bestScore = Infinity;
+  for (const f of list) {
+    if (f.status === 'Canceled' || f.status === 'CanceledUncertain') continue;
+    const dep = t(f.departure), arr = t(f.arrival);
+    if (isNaN(dep) || isNaN(arr)) continue;
+    if (now < dep - 45 * 60e3 || now > arr + 90 * 60e3) continue;      // fuori dalla finestra del volo
+    if (!onTheWay(pos, locOf(f.departure?.airport?.location), locOf(f.arrival?.airport?.location))) continue;
+    const score = Math.abs(now - (dep + arr) / 2);                      // il più vicino a metà volo
+    if (score < bestScore) { best = f; bestScore = score; }
+  }
+  return best;
+}
+
+async function getSchedule(hex, key, pos) {
   const headers = { 'x-rapidapi-key': key, 'x-rapidapi-host': 'aerodatabox.p.rapidapi.com' };
-  for (const off of [0, -1]) {
-    const ds = new Date(Date.now() + off * 864e5).toISOString().slice(0, 10);
+  const now = Date.now();
+  let sawData = false;
+  for (const off of [0, -1, 1]) {
+    const ds = new Date(now + off * 864e5).toISOString().slice(0, 10);
     try {
       const r = await net.fetch(`https://aerodatabox.p.rapidapi.com/flights/icao24/${hex}/${ds}`, { headers });
       if (r.status === 401 || r.status === 403) return { error: 'Chiave API non valida' };
@@ -62,12 +96,12 @@ async function getSchedule(hex, key) {
       if (!r.ok) continue;
       const arr = await r.json();
       if (!Array.isArray(arr) || !arr.length) continue;
-      const live = ['EnRoute', 'Departed', 'Approaching', 'Delayed'];
-      const f = arr.find(x => live.includes(x.status)) || arr[arr.length - 1];
-      return flightShape(f);
-    } catch { /* prova il giorno prima */ }
+      sawData = true;
+      const f = pickLeg(arr, now, pos);
+      if (f) return flightShape(f);
+    } catch { /* prova il giorno successivo */ }
   }
-  return { error: 'Nessun dato orari per questo volo' };
+  return { error: sawData ? 'Nessun volo in corso corrispondente a questo aereo' : 'Nessun dato orari per questo volo' };
 }
 
 // ---- orari schedulati/reali per aeroporto (FIDS AeroDataBox) ----
@@ -98,16 +132,17 @@ async function getAirportSchedule(code, direction, key) {
 // ---- foto (più fonti), aeromobile, età, rotta ----
 const cache = new Map();
 const absUrl = (u, base) => { try { return new URL(u, base).href; } catch { return null; } };
-ipcMain.handle('flight-info', async (_e, { hex, callsign }) => {
+ipcMain.handle('flight-info', async (_e, { hex, callsign, lat, lon, ground }) => {
+  const pos = (typeof lat === 'number' && typeof lon === 'number') ? { lat, lon, ground: !!ground } : null;
   const hit = cache.get(hex);
-  if (hit && Date.now() - hit.t < 10 * 60 * 1000) return hit.v;
+  if (hit && Date.now() - hit.t < 5 * 60 * 1000) return hit.v;
   const cs = (callsign || '').trim();
   const key = readCfg().adbKey;
   const [ps, ac, rt, sched, ad, meta] = await Promise.all([
     getJson(`https://api.planespotters.net/pub/photos/hex/${hex}`),
     getJson(`https://api.adsbdb.com/v0/aircraft/${hex}`),
     cs ? getJson(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(cs)}`) : null,
-    key ? getSchedule(hex, key) : null,
+    key ? getSchedule(hex, key, pos) : null,
     getJson(`https://www.airport-data.com/api/ac_thumb.json?m=${hex.toUpperCase()}&n=3`),
     getJson(`https://opensky-network.org/api/metadata/aircraft/icao/${hex}`)
   ]);
@@ -130,12 +165,21 @@ ipcMain.handle('flight-info', async (_e, { hex, callsign }) => {
 
   const ap = (x) => x && ({ iata: x.iata_code, icao: x.icao_code, name: x.name, city: x.municipality });
   const r = rt?.response?.flightroute;
+  // la rotta del database (per callsign) è statica e spesso errata: si scarta se non coerente con la posizione
+  const ll = (x) => (x && typeof x.latitude === 'number' && typeof x.longitude === 'number') ? { lat: x.latitude, lon: x.longitude } : null;
+  let route = null, routeRejected = false;
+  if (r) {
+    if (onTheWay(pos, ll(r.origin), ll(r.destination))) route = { airline: r.airline?.name, origin: ap(r.origin), dest: ap(r.destination) };
+    else routeRejected = true;
+  }
+  const regs = [a?.registration, meta?.registration].filter(Boolean);
+  const regAlt = regs.length === 2 && regs[0].toUpperCase() !== regs[1].toUpperCase() ? regs[1] : null;
   const v = {
     photos: photos.slice(0, 6),
-    aircraft: a ? { type: a.type, icaoType: a.icao_type, maker: a.manufacturer, reg: a.registration, owner: a.registered_owner }
+    aircraft: a ? { type: a.type, icaoType: a.icao_type, maker: a.manufacturer, reg: a.registration, regAlt, owner: a.registered_owner }
       : (meta ? { type: meta.model, maker: meta.manufacturerName, reg: meta.registration, owner: meta.operator || meta.owner } : null),
     age: meta ? { built: meta.built || null, firstFlight: meta.firstFlightDate || null } : null,
-    route: r ? { airline: r.airline?.name, origin: ap(r.origin), dest: ap(r.destination) } : null,
+    route, routeRejected,
     schedule: sched,
     hasKey: !!key
   };

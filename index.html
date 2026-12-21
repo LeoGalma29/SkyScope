@@ -457,7 +457,7 @@ function infoHTML(i) {
   if (i === 'loading' || !i) return '<div class="credit" style="margin-top:12px">Carico foto e dati del volo…</div>';
   let h = '';
   h += photoHTML(i, selected);
-  if (i.aircraft) h += `<div class="row"><i>Aeromobile</i>${esc(i.aircraft.maker||'')} ${esc(i.aircraft.type||'')}</div><div class="row"><i>Registrazione</i>${esc(i.aircraft.reg||'—')}</div><div class="row"><i>Operatore</i>${esc(i.aircraft.owner||'—')}</div>`;
+  if (i.aircraft) h += `<div class="row"><i>Aeromobile</i>${esc(i.aircraft.maker||'')} ${esc(i.aircraft.type||'')}</div><div class="row"><i>Registrazione</i><span>${esc(i.aircraft.reg||'—')}${i.aircraft.regAlt ? ' <span class="city">· altra fonte: '+esc(i.aircraft.regAlt)+'</span>' : ''}</span></div><div class="row"><i>Operatore</i>${esc(i.aircraft.owner||'—')}</div>`;
   const age = ageOf(i.age);
   if (age) h += `<div class="row"><i>Età</i><span>${age.yrs.toLocaleString('it-IT',{maximumFractionDigits:1})} anni <span class="city">(${esc(age.label)})</span></span></div>`;
   const sc = i.schedule && !i.schedule.error ? i.schedule : null;
@@ -465,8 +465,9 @@ function infoHTML(i) {
   if (orig || dest) {
     const code = x => x ? esc(x.iata || x.icao || '—') : '—', city = x => x ? esc(x.city || x.name || '') : '';
     h += `<h3>Tratta ${sc?.number ? '· '+esc(sc.number) : ''}</h3><div class="route"><div><div class="ap">${code(orig)}</div><div class="city">${city(orig)}</div></div><div class="arrow">✈ →</div><div style="text-align:right"><div class="ap">${code(dest)}</div><div class="city">${city(dest)}</div></div></div>`;
-    if (sc) h += `<table class="t"><tr><th></th><th>Prog.</th><th>Reale/Stimato</th><th></th></tr>${timeRow('Partenza', sc.dep)}${timeRow('Arrivo', sc.arr)}</table><div class="city">Stato: ${esc(sc.status||'—')} · orari locali degli aeroporti</div>`;
-  } else h += '<div class="credit">Rotta non disponibile per questo volo.</div>';
+    if (sc) h += `<table class="t"><tr><th></th><th>Prog.</th><th>Reale/Stimato</th><th></th></tr>${timeRow('Partenza', sc.dep)}${timeRow('Arrivo', sc.arr)}</table><div class="city">Stato: ${esc((STIT[sc.status]||[sc.status||'—'])[0])} · orari locali degli aeroporti</div>`;
+    if (!sc) h += '<div class="credit">Rotta dal database (callsign): può essere inesatta o riferita a un volo precedente.</div>';
+  } else h += '<div class="credit">Rotta non disponibile per questo volo.' + (i.routeRejected ? ' La rotta presente nel database non coincide con la posizione dell\'aereo ed è stata nascosta.' : '') + '</div>';
   if (i.hasKey && i.schedule?.error) h += `<div class="credit">Orari: ${esc(i.schedule.error)}</div>`;
   if (!i.hasKey) h += '<div class="credit">Inserisci una chiave AeroDataBox nelle Impostazioni (⚙) per gli orari schedulati e reali.</div>';
   return h;
@@ -492,7 +493,7 @@ async function loadInfo(p) {
   const hex = p.s[0];
   if (!infos.has(hex)) {
     infos.set(hex, 'loading');
-    const i = await window.api.flightInfo(hex, p.s[1]);
+    const i = await window.api.flightInfo(hex, p.s[1], p.s[6], p.s[5], p.s[8]);
     infos.set(hex, i);
     const it = i?.aircraft?.icaoType;
     if (it) { types[hex] = it; const q = planes.get(hex); if (q && q.shown) updateMarker(q); }
