@@ -20,4 +20,4 @@ SkyScope is an independent project and is not affiliated with Flightradar24 or a
 
 Requirements: Windows 10 or later, an internet connection and an OpenSky API key.
 
-**Co-authored-by Claude (Anthropic)**
+**Co-authored by Claude (Anthropic)**
