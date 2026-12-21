@@ -26,7 +26,7 @@ async function getJson(url, headers = {}) {
 // ---- posizioni live (OpenSky) ----
 ipcMain.handle('fetch-states', async (_e, bbox) => {
   const { lamin, lomin, lamax, lomax } = bbox;
-  const url = `https://opensky-network.org/api/states/all?lamin=${lamin}&lomin=${lomin}&lamax=${lamax}&lomax=${lomax}`;
+  const url = `https://opensky-network.org/api/states/all?lamin=${lamin}&lomin=${lomin}&lamax=${lamax}&lomax=${lomax}&extended=1`;
   try {
     const r = await net.fetch(url);
     if (!r.ok) return { error: `HTTP ${r.status}`, status: r.status, retryAfter: r.headers.get('x-rate-limit-retry-after-seconds') };
@@ -37,6 +37,20 @@ ipcMain.handle('fetch-states', async (_e, bbox) => {
 });
 
 // ---- orari schedulati/reali (AeroDataBox, richiede chiave RapidAPI) ----
+function legOf(l) {
+  return l && ({
+    airport: l.airport?.name, city: l.airport?.municipalityName,
+    iata: l.airport?.iata, icao: l.airport?.icao,
+    scheduled: l.scheduledTime?.local,
+    revised: l.revisedTime?.local,
+    actual: l.runwayTime?.local || l.actualTime?.local
+  });
+}
+function flightShape(f) {
+  return { number: f.number, status: f.status, airline: f.airline?.name, dep: legOf(f.departure), arr: legOf(f.arrival) };
+}
+
+// ---- orari schedulati/reali per singolo volo (AeroDataBox, richiede chiave RapidAPI) ----
 async function getSchedule(hex, key) {
   const headers = { 'x-rapidapi-key': key, 'x-rapidapi-host': 'aerodatabox.p.rapidapi.com' };
   for (const off of [0, -1]) {
@@ -50,17 +64,35 @@ async function getSchedule(hex, key) {
       if (!Array.isArray(arr) || !arr.length) continue;
       const live = ['EnRoute', 'Departed', 'Approaching', 'Delayed'];
       const f = arr.find(x => live.includes(x.status)) || arr[arr.length - 1];
-      const leg = (l) => l && ({
-        airport: l.airport?.name, city: l.airport?.municipalityName,
-        iata: l.airport?.iata, icao: l.airport?.icao,
-        scheduled: l.scheduledTime?.local,
-        revised: l.revisedTime?.local,
-        actual: l.runwayTime?.local || l.actualTime?.local
-      });
-      return { number: f.number, status: f.status, airline: f.airline?.name, dep: leg(f.departure), arr: leg(f.arrival) };
+      return flightShape(f);
     } catch { /* prova il giorno prima */ }
   }
   return { error: 'Nessun dato orari per questo volo' };
+}
+
+// ---- orari schedulati/reali per aeroporto (FIDS AeroDataBox) ----
+async function getAirportSchedule(code, direction, key) {
+  const headers = { 'x-rapidapi-key': key, 'x-rapidapi-host': 'aerodatabox.p.rapidapi.com' };
+  const codeType = code.trim().length === 3 ? 'iata' : 'icao';
+  const from = new Date(); from.setUTCMinutes(0, 0, 0);
+  const to = new Date(from.getTime() + 12 * 3600 * 1000);
+  const fmt = d => d.toISOString().slice(0, 16);
+  const dir = direction === 'arr' ? 'Arrival' : direction === 'dep' ? 'Departure' : 'Both';
+  const url = `https://aerodatabox.p.rapidapi.com/flights/airports/${codeType}/${encodeURIComponent(code.trim().toUpperCase())}/${fmt(from)}/${fmt(to)}`
+    + `?direction=${dir}&withLeg=true&withCancelled=true&withCodeshared=true&withCargo=false&withPrivate=false&withLocation=false`;
+  try {
+    const r = await net.fetch(url, { headers });
+    if (r.status === 401 || r.status === 403) return { error: 'Chiave API non valida' };
+    if (r.status === 429) return { error: 'Limite di richieste raggiunto' };
+    if (r.status === 404) return { error: 'Aeroporto non trovato o non coperto da AeroDataBox' };
+    if (!r.ok) return { error: `HTTP ${r.status}` };
+    const j = await r.json();
+    const deps = (j.departures || []).map(f => ({ ...flightShape(f), kind: 'dep' }));
+    const arrs = (j.arrivals || []).map(f => ({ ...flightShape(f), kind: 'arr' }));
+    return { flights: [...deps, ...arrs], windowFrom: fmt(from), windowTo: fmt(to) };
+  } catch (err) {
+    return { error: String(err) };
+  }
 }
 
 // ---- foto (più fonti), aeromobile, età, rotta ----
@@ -100,7 +132,7 @@ ipcMain.handle('flight-info', async (_e, { hex, callsign }) => {
   const r = rt?.response?.flightroute;
   const v = {
     photos: photos.slice(0, 6),
-    aircraft: a ? { type: a.type, maker: a.manufacturer, reg: a.registration, owner: a.registered_owner }
+    aircraft: a ? { type: a.type, icaoType: a.icao_type, maker: a.manufacturer, reg: a.registration, owner: a.registered_owner }
       : (meta ? { type: meta.model, maker: meta.manufacturerName, reg: meta.registration, owner: meta.operator || meta.owner } : null),
     age: meta ? { built: meta.built || null, firstFlight: meta.firstFlightDate || null } : null,
     route: r ? { airline: r.airline?.name, origin: ap(r.origin), dest: ap(r.destination) } : null,
@@ -109,6 +141,60 @@ ipcMain.handle('flight-info', async (_e, { hex, callsign }) => {
   };
   cache.set(hex, { t: Date.now(), v });
   return v;
+});
+
+ipcMain.handle('airport-schedule', async (_e, { code, direction }) => {
+  const key = readCfg().adbKey;
+  if (!key) return { error: 'Serve una chiave AeroDataBox (scheda Chiavi API nelle Impostazioni)' };
+  if (!code || !code.trim()) return { error: 'Inserisci un codice aeroporto' };
+  return getAirportSchedule(code, direction, key);
+});
+
+// ---- tipo di aeromobile (ICAO) per scegliere l'icona ----
+ipcMain.handle('type-lookup', async (_e, hex) => {
+  if (!/^[0-9a-fA-F]{6}$/.test(String(hex))) return { error: 'hex' };
+  try {
+    const r = await net.fetch(`https://api.adsbdb.com/v0/aircraft/${hex}`);
+    if (r.status === 404) return { type: null };
+    if (!r.ok) return { error: r.status };
+    const j = await r.json();
+    return { type: j?.response?.aircraft?.icao_type || null };
+  } catch (e) { return { error: String(e) }; }
+});
+
+// ---- voli schedulati di un aeroporto (AeroDataBox) ----
+ipcMain.handle('airport-board', async (_e, { code, offset, duration }) => {
+  const key = readCfg().adbKey;
+  if (!key) return { error: 'Chiave AeroDataBox mancante' };
+  const c = String(code || '').toUpperCase();
+  if (!/^[A-Z0-9]{3,4}$/.test(c)) return { error: 'Codice aeroporto non valido' };
+  const type = c.length === 3 ? 'iata' : 'icao';
+  const off = Math.max(-720, Math.min(720, parseInt(offset, 10) || 0));
+  const dur = Math.max(10, Math.min(720, parseInt(duration, 10) || 360));
+  const url = `https://aerodatabox.p.rapidapi.com/flights/airports/${type}/${c}?offsetMinutes=${off}&durationMinutes=${dur}` +
+    `&withLeg=true&direction=Both&withCancelled=true&withCodeshared=false&withCargo=false&withPrivate=false&withLocation=false`;
+  try {
+    const r = await net.fetch(url, { headers: { 'x-rapidapi-key': key, 'x-rapidapi-host': 'aerodatabox.p.rapidapi.com' } });
+    if (r.status === 401 || r.status === 403) return { error: 'Chiave API non valida o piano non abilitato' };
+    if (r.status === 429) return { error: 'Limite di richieste raggiunto' };
+    if (r.status === 404) return { error: 'Aeroporto non trovato' };
+    if (!r.ok) return { error: `Errore HTTP ${r.status}` };
+    const j = await r.json();
+    const t = (x) => x?.local || null;
+    const norm = (f) => {
+      const m = f.movement || {};
+      return {
+        number: f.number, status: f.status, airline: f.airline?.name, model: f.aircraft?.model, reg: f.aircraft?.reg,
+        other: { iata: m.airport?.iata, icao: m.airport?.icao, name: m.airport?.name, city: m.airport?.municipalityName },
+        sched: t(m.scheduledTime) || m.scheduledTimeLocal || null,
+        revised: t(m.revisedTime) || m.revisedTimeLocal || null,
+        actual: t(m.runwayTime) || m.runwayTimeLocal || m.actualTimeLocal || null,
+        terminal: m.terminal, gate: m.gate
+      };
+    };
+    const sort = (a, b) => String(a.sched || '').localeCompare(String(b.sched || ''));
+    return { departures: (j.departures || []).map(norm).sort(sort), arrivals: (j.arrivals || []).map(norm).sort(sort) };
+  } catch (e) { return { error: String(e) }; }
 });
 
 ipcMain.handle('key-status', () => !!readCfg().adbKey);
@@ -122,7 +208,8 @@ ipcMain.handle('set-key', (_e, k) => {
 ipcMain.handle('open-external', (_e, url) => {
   try {
     const u = new URL(url);
-    if (u.protocol === 'https:' && (u.hostname.endsWith('planespotters.net') || u.hostname.endsWith('airport-data.com'))) shell.openExternal(url);
+    const ok = ['planespotters.net','airport-data.com','rapidapi.com','opensky-network.org','openstreetmap.org','adsbdb.com','aerodatabox.com','leafletjs.com','electronjs.org'];
+    if (u.protocol === 'https:' && ok.some(h => u.hostname === h || u.hostname.endsWith('.' + h))) shell.openExternal(url);
   } catch { /* ignora */ }
 });
 

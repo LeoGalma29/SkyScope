@@ -14,3 +14,13 @@ Per limiti più alti, registra un account gratuito su opensky-network.org.
 - Rotta e tipo di aeromobile: adsbdb.com (gratuito, senza chiave).
 - Orari schedulati e reali: servono una chiave AeroDataBox (RapidAPI, piano gratuito disponibile).
   Incollala nel campo in basso nel pannello laterale: viene salvata solo sul tuo PC.
+
+--- Impostazioni (icona ingranaggio in alto a sinistra) ---
+- Chiavi API: dove inserire la chiave AeroDataBox.
+- Orari aeroporto: cerca partenze/arrivi di un aeroporto per codice ICAO o IATA (richiede la chiave).
+- Diritti d'autore: fonti dati, foto, mappa e licenze delle librerie usate.
+
+--- Icone per tipo di aeromobile ---
+La forma dell'icona varia in base alla categoria ADS-B trasmessa dal velivolo
+(jet/airliner, leggero, elicottero, aliante, dirigibile/pallone, drone). Non tutti
+i transponder la trasmettono: se assente, l'aereo resta con la sagoma generica.

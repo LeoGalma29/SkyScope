@@ -31,9 +31,6 @@
   .it .d { width:9px; height:9px; border-radius:50%; flex:none; }
   .it .c { font-weight:600; flex:1; } .it .m { color:var(--mut); font-size:12px; text-align:right; }
   .empty { padding:20px 16px; color:var(--mut); font-size:13px; }
-  details { padding:10px 16px; border-top:1px solid var(--line); font-size:12px; color:var(--mut); }
-  details summary { cursor:pointer; } details input { margin-top:8px; }
-  details button { margin-top:6px; padding:6px 12px; border-radius:7px; border:1px solid var(--line); background:var(--panel2); color:var(--text); cursor:pointer; }
   .foot { padding:8px 16px; font-size:11px; color:var(--mut); border-top:1px solid var(--line); }
 
   #map { height:100%; background:#0a0f1c; }
@@ -42,9 +39,9 @@
   .leaflet-control-zoom a { background:var(--panel)!important; color:var(--text)!important; border-color:var(--line)!important; }
   .leaflet-control-attribution { background:rgba(10,15,28,.7)!important; color:var(--mut)!important; } .leaflet-control-attribution a { color:var(--acc)!important; }
 
-  .pl { position:relative; width:30px; height:30px; display:flex; align-items:center; justify-content:center; }
+  .pl { position:relative; width:34px; height:34px; display:flex; align-items:center; justify-content:center; }
   .pl svg { filter:drop-shadow(0 1px 2px rgba(0,0,0,.9)); }
-  .pl .lb { position:absolute; left:27px; top:7px; font-size:11px; font-weight:600; color:#fff; text-shadow:0 0 3px #000,0 0 3px #000; white-space:nowrap; pointer-events:none; display:none; }
+  .pl .lb { position:absolute; left:30px; top:9px; font-size:11px; font-weight:600; color:#fff; text-shadow:0 0 3px #000,0 0 3px #000; white-space:nowrap; pointer-events:none; display:none; }
   body.labels.zl .pl .lb { display:block; }
   .sel svg { filter:drop-shadow(0 0 7px #ffd24a); transform-origin:center; }
   .sel .lb { color:#ffd24a; }
@@ -77,13 +74,46 @@
   .route .ap { font-size:24px; font-weight:700; } .route .arrow { color:var(--mut); } .city { font-size:12px; color:var(--mut); }
   table.t { width:100%; border-collapse:collapse; font-size:13px; margin:6px 0 8px; } table.t th { color:var(--mut); font-weight:400; text-align:left; } table.t td, table.t th { padding:3px 4px; }
   .late { color:var(--warn); } .ok { color:var(--acc); }
+
+  /* header buttons */
+  .hdrow { display:flex; align-items:center; justify-content:space-between; }
+  .ibtn { background:var(--panel2); border:1px solid var(--line); color:var(--mut); border-radius:8px; width:30px; height:30px; cursor:pointer; font-size:15px; }
+  .ibtn:hover { color:var(--text); border-color:var(--acc); }
+
+  /* modal */
+  .ovl { position:fixed; inset:0; background:rgba(5,9,18,.65); z-index:2000; display:flex; align-items:center; justify-content:center; }
+  .ovl[hidden] { display:none; }
+  .modal { width:480px; max-width:92vw; max-height:84vh; background:var(--panel); border:1px solid var(--line); border-radius:14px; display:flex; flex-direction:column; overflow:hidden; }
+  .modal .mh { display:flex; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid var(--line); }
+  .modal .mh b { font-size:15px; }
+  .tabs { display:flex; gap:4px; padding:10px 16px 0; }
+  .tabb { flex:1; padding:8px 4px; text-align:center; font-size:12px; color:var(--mut); background:none; border:none; border-bottom:2px solid transparent; cursor:pointer; }
+  .tabb.on { color:var(--text); border-color:var(--acc); }
+  .mb { padding:14px 16px 16px; overflow:auto; font-size:13px; line-height:1.6; }
+  .pane[hidden] { display:none; }
+  .mb h4 { margin:14px 0 4px; font-size:12px; color:var(--mut); text-transform:uppercase; letter-spacing:.5px; }
+  .mb h4:first-child { margin-top:0; }
+  .mb p, .mb li { color:var(--mut); font-size:12.5px; }
+  .mb ul { margin:4px 0; padding-left:18px; }
+  .mb a { color:var(--acc); }
+  .btn { padding:7px 14px; border-radius:8px; border:1px solid var(--line); background:var(--panel2); color:var(--text); cursor:pointer; font-size:12.5px; }
+  .btn:hover { border-color:var(--acc); }
+  .fld { display:flex; gap:8px; margin-top:8px; }
+  .fld input, .fld select { flex:1; }
+  .arow { display:flex; gap:10px; align-items:center; padding:7px 0; border-bottom:1px solid rgba(31,45,74,.5); font-size:12.5px; }
+  .arow .tm { width:44px; font-weight:700; color:var(--text); }
+  .arow .wh { flex:1; min-width:0; } .arow .wh b { font-size:13px; } .arow .cy { color:var(--mut); display:block; }
+  .arow .tag { font-size:10px; padding:2px 6px; border-radius:99px; background:#18264a; color:var(--mut); }
+  .arow .tag.d { color:#56d1ff; } .arow .tag.a { color:var(--acc); }
+  .fld { flex-wrap:wrap; }
+  .st { font-size:11px; padding:2px 8px; border-radius:99px; background:#18264a; } .st.ok { color:var(--acc); } .st.late { color:var(--warn); } .st.bad { color:#ff7b7b; }
 </style>
 </head>
 <body class="labels zl">
 <div id="app">
   <aside>
     <div class="sec">
-      <h1>Sky<span>Scope</span></h1>
+      <div class="hdrow"><h1>Sky<span>Scope</span></h1><button class="ibtn" id="openSettings" title="Impostazioni">⚙</button></div>
       <div class="sub">Traffico aereo in tempo reale</div>
       <div class="chips"><div class="chip"><b id="cAir">0</b>in volo</div><div class="chip"><b id="cGnd">0</b>a terra</div></div>
     </div>
@@ -111,18 +141,69 @@
       <div id="cr" class="note"></div>
     </div>
     <div id="list"></div>
-    <details>
-      <summary>Orari schedulati/reali (chiave AeroDataBox)</summary>
-      <input id="key" type="password" placeholder="Incolla la chiave API…">
-      <button id="savekey">Salva</button> <span id="keystate"></span>
-    </details>
     <div class="foot">Dati: OpenSky, adsbdb, AeroDataBox · Foto: Planespotters.net · Mappa: © OpenStreetMap contributors</div>
   </aside>
   <div id="mapwrap" style="position:relative;height:100%">
     <div id="map"></div>
     <div id="hud"><span class="dot" id="dot"></span><b id="hudt">LIVE</b></div>
-    <div id="legend">Quota<div class="g"></div><div class="l"><span>0</span><span>15.000</span><span>30.000</span><span>40.000 ft</span></div></div>
+    <div id="legend">Quota<div class="g"></div><div class="l"><span>0</span><span>15.000</span><span>30.000</span><span>40.000 ft</span></div>
+      <div style="margin-top:8px;border-top:1px solid var(--line);padding-top:6px" id="catlegend"></div>
+    </div>
     <div id="card" hidden><button id="close" title="Chiudi">✕</button><div id="live"></div><div id="info"></div></div>
+  </div>
+</div>
+<div class="ovl" id="settings" hidden>
+  <div class="modal">
+    <div class="mh"><b>Impostazioni</b><button class="ibtn" id="closeSettings">✕</button></div>
+    <div class="tabs">
+      <button class="tabb on" data-tab="keys">Chiavi API</button>
+      <button class="tabb" data-tab="airport">Orari aeroporto</button>
+      <button class="tabb" data-tab="credits">Diritti d'autore</button>
+    </div>
+    <div class="mb">
+      <div class="pane" data-pane="keys">
+        <h4>AeroDataBox (RapidAPI)</h4>
+        <p>Serve per gli orari schedulati e reali dei voli, dei singoli aerei e degli aeroporti. Il piano gratuito di RapidAPI ha un limite di richieste mensili. La chiave resta salvata solo su questo PC.</p>
+        <div class="fld"><input id="key" type="password" placeholder="Incolla la chiave API…"><button class="btn" id="savekey">Salva</button></div>
+        <p id="keystate" style="margin-top:6px"></p>
+      </div>
+      <div class="pane" data-pane="airport" hidden>
+        <h4>Cerca voli per aeroporto</h4>
+        <p>Codice ICAO (4 lettere, es. LIMC) o IATA (3 lettere, es. MXP). Richiede la chiave AeroDataBox. Mostra partenze e arrivi con orario programmato, reale o stimato e stato, in orario locale dell'aeroporto.</p>
+        <div class="fld">
+          <input id="apCode" type="text" placeholder="Codice aeroporto…" style="text-transform:uppercase">
+          <select id="apDir"><option value="both">Tutti</option><option value="dep">Partenze</option><option value="arr">Arrivi</option></select>
+          <select id="apWin"><option value="0,180">Prossime 3 h</option><option value="0,360">Prossime 6 h</option><option value="-60,660" selected>Da −1 h a +10 h</option></select>
+          <button class="btn" id="apGo">Cerca</button>
+        </div>
+        <div id="apMsg" class="note" style="margin-top:8px"></div>
+        <div id="apList"></div>
+      </div>
+      <div class="pane" data-pane="credits" hidden>
+        <h4>Dati di volo</h4>
+        <ul>
+          <li><a href="#" data-ext-any="https://opensky-network.org">OpenSky Network</a> — posizioni in tempo reale e database aeromobili. Dati distribuiti su licenza CC BY-SA 4.0, solo uso non commerciale.</li>
+          <li><a href="#" data-ext-any="https://www.adsbdb.com">adsbdb.com</a> — rotte e dati aeromobile, accesso gratuito.</li>
+          <li><a href="#" data-ext-any="https://www.aerodatabox.com">AeroDataBox</a> (via RapidAPI) — orari schedulati e reali, su chiave personale dell'utente.</li>
+        </ul>
+        <h4>Fotografie</h4>
+        <ul>
+          <li><a href="#" data-ext-any="https://www.planespotters.net">Planespotters.net</a> — foto con credito al fotografo, link all'originale. Solo per uso personale/non commerciale.</li>
+          <li><a href="#" data-ext-any="https://www.airport-data.com">airport-data.com</a> — foto con credito al fotografo, link all'originale.</li>
+        </ul>
+        <h4>Mappa</h4>
+        <ul><li>© <a href="#" data-ext-any="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, licenza ODbL.</li></ul>
+        <h4>Icone</h4>
+        <p>Le sagome degli aerei sono disegni originali di SkyScope.</p>
+        <h4>Librerie</h4>
+        <ul>
+          <li>Leaflet — licenza BSD-2-Clause.</li>
+          <li>Electron — licenza MIT.</li>
+        </ul>
+        <h4>Nota</h4>
+        <p>SkyScope è un progetto indipendente e non è affiliato a Flightradar24 né ai fornitori di dati sopra elencati. La copertura dipende dai ricevitori della rete OpenSky e può presentare lacune.</p>
+      </div>
+    </div>
   </div>
 </div>
 <script src="node_modules/leaflet/dist/leaflet.js"></script>
@@ -191,16 +272,69 @@ const planes = new Map();   // hex -> {s, base, disp, marker, shown, trail}
 let selected = null;
 const infos = new Map();
 
-const PATH = 'M12 2l2 7 8 4v2l-8-2-1 6 3 2v1l-4-1-4 1v-1l3-2-1-6-8 2v-2l8-4z';
-const mkIcon = () => L.divIcon({ className:'', iconSize:[30,30], iconAnchor:[15,15],
-  html:`<div class="pl"><svg width="26" height="26" viewBox="0 0 24 24"><path d="${PATH}" stroke="#04110c" stroke-width=".6" fill="#7d8aa5"/></svg><span class="lb"></span></div>` });
+// ---------- icone per modello (disegni originali) ----------
+// Ogni sagoma è definita da metà contorno (x dal centro, y) specchiata a destra e sinistra.
+// Il modello viene dal tipo ICAO (adsbdb); se non è noto si usa la categoria ADS-B dell'aereo.
+const SHAPES = {
+  narrow:   { sz:26, h:[[0,1.2],[0.9,2.3],[1.2,4.5],[1.25,9.2],[10.4,13.9],[10.4,15.3],[1.25,13.6],[1.1,18.2],[4.6,20.3],[4.6,21.5],[0.9,20.9],[0.6,22.4]], e:[[4.2,10.4,1.5,2.8]] },
+  wide:     { sz:30, h:[[0,0.8],[1.1,2.0],[1.6,4.5],[1.65,8.5],[11.2,13.4],[11.2,15.0],[1.65,13.8],[1.5,18.6],[5.0,20.6],[5.0,22.0],[1.1,21.4],[0.7,23]], e:[[4.8,9.8,1.9,3.4]] },
+  quad:     { sz:32, h:[[0,0.8],[1.1,2.0],[1.6,4.5],[1.65,8.5],[11.2,13.4],[11.2,15.0],[1.65,13.8],[1.5,18.6],[5.0,20.6],[5.0,22.0],[1.1,21.4],[0.7,23]], e:[[4.0,9.0,1.6,3.0],[7.6,11.2,1.6,3.0]] },
+  regional: { sz:23, h:[[0,1.5],[0.8,2.6],[1.0,5],[1.05,10.5],[7.6,14.2],[7.6,15.4],[1.05,14.4],[1.0,18.4],[3.2,20.0],[3.2,21.0],[0.9,20.6],[0.5,22.3]], e:[[1.9,17.0,1.2,3.2]] },
+  turboprop:{ sz:24, h:[[0,2],[0.9,3],[1.1,5.5],[1.1,9.5],[9.8,10.0],[9.8,12.0],[1.1,12.4],[1.0,18.6],[4.2,19.6],[4.2,21.0],[0.8,21.0],[0.5,22.4]], e:[[3.6,8.6,1.3,4],[3.6,6.3,3.2,.5]] },
+  bizjet:   { sz:22, h:[[0,1.2],[0.8,2.4],[1.0,5],[1.05,10.0],[7.2,14.4],[7.2,15.6],[1.05,14.2],[1.0,18.4],[3.0,19.6],[3.0,20.6],[0.8,20.4],[0.4,22]], e:[[1.9,16.5,1.2,3]] },
+  light:    { sz:20, h:[[0,3],[0.8,3.8],[0.9,6],[0.9,8],[8.0,8.4],[8.0,10.6],[0.8,10.8],[0.7,17],[3.6,18.4],[3.6,19.8],[0.6,19.6],[0.3,21]], e:[[0,2.6,3.6,.5]] },
+  glider:   { sz:24, h:[[0,3],[0.7,4],[0.8,9],[11.5,9.6],[11.5,10.8],[0.8,11.4],[0.6,18],[3.2,19],[3.2,20],[0.5,20.3],[0.3,21.5]], e:[] },
+  heli:     { sz:26, custom:'<circle cx="12" cy="11.5" r="8.5" fill="none" stroke="currentColor" stroke-width="1" opacity=".5"/><ellipse cx="12" cy="11.5" rx="2.2" ry="3.6" stroke="#04110c" stroke-width=".6"/><rect x="11.5" y="14.5" width="1" height="7.5" stroke="#04110c" stroke-width=".4"/><rect x="10" y="21" width="4" height=".9" stroke="#04110c" stroke-width=".4"/>' },
+  balloon:  { sz:22, custom:'<path d="M12 3c3 0 5.4 2.6 5.4 6 0 2.7-1.6 5-3.7 5.9l-.4 2.3h-2.6l-.4-2.3C8.2 14 6.6 11.7 6.6 9 6.6 5.6 9 3 12 3zm-1.3 13.4h2.6l-.3 2-1 1.1-1-1.1z" stroke="#04110c" stroke-width=".6"/>' },
+  uav:      { sz:20, custom:'<path d="M7 7l3.3 3.3h3.4L17 7l1 1-3.3 3.3v1.4L18 16l-1 1-3.6-3.3h-2.8L7 17l-1-1 3.3-3.3v-1.4L6 8z" stroke="#04110c" stroke-width=".5"/>' },
+  vehicle:  { sz:14, custom:'<rect x="8" y="8" width="8" height="8" rx="1.5" stroke="#04110c" stroke-width=".6"/>' }
+};
+const KIND_NAMES = { narrow:'Jet monocorridoio', wide:'Jet bicorridoio', quad:'Quadrimotore', regional:'Jet regionale', turboprop:'Turboelica', bizjet:'Jet executive', light:'Leggero a elica', glider:'Aliante', heli:'Elicottero', balloon:'Pallone', uav:'Drone', vehicle:'Veicolo a terra' };
+function shapeSVG(kind) {
+  const sh = SHAPES[kind] || SHAPES.narrow;
+  if (sh.custom) return sh.custom;
+  const right = sh.h.map(([x,y]) => [12+x, y]), left = sh.h.slice().reverse().map(([x,y]) => [12-x, y]);
+  const d = 'M' + [...right, ...left].map(q => q.join(' ')).join('L') + 'Z';
+  const ex = (sh.e||[]).map(([x,y,w,h]) => (x === 0 ? [0] : [x,-x]).map(sx => `<rect x="${12+sx-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx=".5" stroke="#04110c" stroke-width=".5"/>`).join('')).join('');
+  return `<path d="${d}" stroke="#04110c" stroke-width=".6" stroke-linejoin="round"/>${ex}`;
+}
+// tipo ICAO -> sagoma (l'ordine conta)
+const KIND_RX = [
+  ['quad',      /^(A34[0-9]|A38[0-9]|B74[0-9A-Z]|BLCF|A124|A225|IL96)$/],
+  ['wide',      /^(A30[0-9B]|A310|A33[0-9]|A35[0-9]|A3ST|B76[0-9]|B77[0-9A-Z]|B78[0-9]|MD11|DC10|L101|IL86)$/],
+  ['bizjet',    /^(GLF[0-9]|GL[0-9T]{2}|GLEX|G[0-9]{3}|C25[A-Z0-9]|C5[0-9]{2}|C56X|C68A|C700|C750|CL[0-9]{2}|CL60|E50P|E55P|E545|E550|FA[0-9][A-Z0-9]|F2TH|F900|LJ[0-9]{2}|H25[A-Z]|HDJT|PRM1|ASTR|WW24|BE40|SF50|EA50)$/],
+  ['turboprop', /^(AT[0-9]{2}|ATP|DH8[A-D]|DHC[0-9]|SF34|SB20|JS[0-9]{2}|F50|F27|D328|B190|BE9[0-9]|BE20|BE30|PC12|PC6|TBM[0-9]|C208|C130|C30J|C295|CN35|AN[0-9]{2}|L410|E120|SW[0-9]|SH36|DH[0-9]|P180|MA60|Y12|C160)$/],
+  ['regional',  /^(CRJ[0-9A-Z]|E1[0-9]{2}|E7[0-9A-Z]{2}|E2[0-9]{2}|E75[LS]|F100|F70|F28|RJ[0-9A-Z]{2}|B46[0-9]|SU95|ARJ[0-9]|MRJ)$/],
+  ['narrow',    /^(A3[12][0-9A-Z]|A2[0-9]{2}|A20N|A21N|A19N|BCS[0-9]|B73[0-9A-Z]|B75[0-9]|B71[0-9]|B72[0-9]|B37[0-9A-Z]|B38M|B39M|B3XM|MD[0-9]{2}|C919|T204|TU[0-9]{2}|YK4[0-9]|DC9)$/],
+  ['heli',      /^(A109|A119|A139|A169|A189|EC[0-9]{2}|AS[0-9]{2}|R22|R44|R66|B06|B407|B412|B429|B505|S61|S76|S92|MI[0-9]+|KA[0-9]{2}|UH[0-9][A-Z]?|NH90|AW[0-9]{2}|BK17|H60|H47|EXPL)$/],
+  ['light',     /^(C1[0-9]{2}|C2[0-9]{2}|PA[0-9]{2}|SR2[0-9]|DA[0-9]{2}|BE3[0-9]|BE5[0-9]|BE6[0-9]|P28[A-Z]|M20[A-Z]|RV[0-9]|TB[0-9]{2}|AA5|G115|SIRA|CH[0-9]|AT[0-9][A-Z]|S22T|PC21|DR40)$/]
+];
+const types = store.get('types', {});   // hex -> tipo ICAO ('' = sconosciuto)
+function kindFor(p) {
+  const s = p.s, cat = s[17], t = types[s[0]];
+  if (cat === 8) return 'heli';
+  if (cat === 9) return 'glider';
+  if (cat === 10) return 'balloon';
+  if (cat === 14) return 'uav';
+  if (cat === 16 || cat === 17) return 'vehicle';
+  if (t) for (const [k, rx] of KIND_RX) if (rx.test(t)) return k;
+  switch (cat) { case 2: case 11: case 12: return 'light'; case 3: return 'regional'; case 6: return 'wide'; case 7: return 'bizjet'; default: return 'narrow'; }
+}
+const mkIcon = () => L.divIcon({ className:'', iconSize:[34,34], iconAnchor:[17,17],
+  html:'<div class="pl"><svg width="26" height="26" viewBox="0 0 24 24"></svg><span class="lb"></span></div>' });
+// legenda delle sagome (pannello sulla mappa)
+$('catlegend').innerHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 10px">' + Object.keys(SHAPES).map(k =>
+  `<div style="display:flex;align-items:center;gap:6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="#7d8aa5" style="color:#7d8aa5">${shapeSVG(k)}</svg><span>${esc(KIND_NAMES[k])}</span></div>`).join('') + '</div>';
 
 function updateMarker(p) {
   const el = p.marker.getElement(); if (!el) return;
   const s = p.s, sel = s[0] === selected;
   const svg = el.querySelector('svg');
+  const kind = kindFor(p);
+  if (p.drawn !== kind) { svg.innerHTML = shapeSVG(kind); const z = SHAPES[kind].sz; svg.setAttribute('width', z); svg.setAttribute('height', z); p.drawn = kind; }
+  const col = sel ? '#ffd24a' : altColor(s[7]!=null?s[7]:s[13], s[8]);
+  svg.setAttribute('fill', col); svg.style.color = col;
   svg.style.transform = `rotate(${s[10]||0}deg)`;
-  svg.querySelector('path').setAttribute('fill', sel ? '#ffd24a' : altColor(s[7]!=null?s[7]:s[13], s[8]));
   el.querySelector('.lb').textContent = (s[1]||'').trim();
   el.classList.toggle('sel', sel);
   el.style.zIndexOffset = sel ? 1000 : 0;
@@ -271,12 +405,13 @@ function onData(states) {
     if (s[5]==null || s[6]==null) continue;
     seen.add(s[0]);
     const age = clamp(now/1000 - (s[3] || s[4] || now/1000), 0, 60);
+    const cat = s[17];
     let p = planes.get(s[0]);
     if (!p) {
-      p = { marker:L.marker([s[6],s[5]], { icon:mkIcon(), keyboard:false }), shown:false, trail:[], disp:null };
+      p = { marker:L.marker([s[6],s[5]], { icon:mkIcon(), keyboard:false }), shown:false, trail:[], disp:null, cat };
       p.marker.on('click', () => select(s[0], false));
       planes.set(s[0], p);
-    }
+    } else { p.cat = cat; }
     p.s = s;
     p.base = { lat:s[6], lon:s[5], t:now - age*1000 };
     const last = p.trail[p.trail.length-1];
@@ -333,7 +468,7 @@ function infoHTML(i) {
     if (sc) h += `<table class="t"><tr><th></th><th>Prog.</th><th>Reale/Stimato</th><th></th></tr>${timeRow('Partenza', sc.dep)}${timeRow('Arrivo', sc.arr)}</table><div class="city">Stato: ${esc(sc.status||'—')} · orari locali degli aeroporti</div>`;
   } else h += '<div class="credit">Rotta non disponibile per questo volo.</div>';
   if (i.hasKey && i.schedule?.error) h += `<div class="credit">Orari: ${esc(i.schedule.error)}</div>`;
-  if (!i.hasKey) h += '<div class="credit">Inserisci una chiave AeroDataBox (barra laterale) per gli orari schedulati e reali.</div>';
+  if (!i.hasKey) h += '<div class="credit">Inserisci una chiave AeroDataBox nelle Impostazioni (⚙) per gli orari schedulati e reali.</div>';
   return h;
 }
 
@@ -359,6 +494,8 @@ async function loadInfo(p) {
     infos.set(hex, 'loading');
     const i = await window.api.flightInfo(hex, p.s[1]);
     infos.set(hex, i);
+    const it = i?.aircraft?.icaoType;
+    if (it) { types[hex] = it; const q = planes.get(hex); if (q && q.shown) updateMarker(q); }
   }
   if (selected === hex) $('info').innerHTML = infoHTML(infos.get(hex));
 }
@@ -451,13 +588,90 @@ for (const [id, key] of [['tGround','hideGround'],['tLabels','labels'],['tTrail'
 }
 document.body.classList.toggle('labels', prefs.labels);
 
-async function refreshKeyState() { $('keystate').textContent = (await window.api.keyStatus()) ? '✓ chiave salvata' : 'nessuna chiave'; }
+async function refreshKeyState() { $('keystate').textContent = (await window.api.keyStatus()) ? '✓ chiave salvata' : 'Nessuna chiave salvata: gli orari resteranno bloccati finché non ne inserisci una.'; }
 $('savekey').addEventListener('click', async () => {
   await window.api.setKey($('key').value); $('key').value = ''; infos.clear();
   await refreshKeyState();
   const p = planes.get(selected); if (p) { $('info').innerHTML = infoHTML('loading'); loadInfo(p); }
 });
 refreshKeyState();
+
+// ---------- impostazioni: modale a schede ----------
+function openSettings(tab) {
+  $('settings').hidden = false;
+  if (tab) selectTab(tab);
+}
+function closeSettings() { $('settings').hidden = true; }
+function selectTab(tab) {
+  document.querySelectorAll('.tabb').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  document.querySelectorAll('.pane').forEach(el => el.hidden = el.dataset.pane !== tab);
+}
+$('openSettings').addEventListener('click', () => openSettings());
+$('closeSettings').addEventListener('click', closeSettings);
+$('settings').addEventListener('click', e => { if (e.target === $('settings')) closeSettings(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('settings').hidden) closeSettings(); });
+document.querySelectorAll('.tabb').forEach(b => b.addEventListener('click', () => selectTab(b.dataset.tab)));
+document.querySelectorAll('[data-ext-any]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); window.api.openExternal(a.dataset.extAny); }));
+
+// ---------- orari per aeroporto ----------
+const STIT = { Expected:['Previsto',''], EnRoute:['In volo','ok'], CheckIn:['Check-in',''], Boarding:['Imbarco','ok'], GateClosed:['Gate chiuso','late'],
+  Departed:['Partito','ok'], Delayed:['In ritardo','late'], Approaching:['In arrivo','ok'], Arrived:['Arrivato','ok'], Canceled:['Cancellato','bad'],
+  CanceledUncertain:['Cancellato?','bad'], Diverted:['Dirottato','bad'], Unknown:['—',''] };
+function apRow(x, dep) {
+  const real = x.actual || x.revised, d = mins(x.sched, real);
+  const [st, cls] = STIT[x.status] || [x.status || '—', ''];
+  const other = x.other.city || x.other.name || x.other.iata || x.other.icao || '—';
+  const dd = d == null ? '' : ` <span class="${d>5?'late':'ok'}">${d>0?'+':''}${d}'</span>`;
+  return `<div class="arow"><span class="tm">${esc(hm(x.sched))}</span><span class="tag ${dep?'d':'a'}">${dep?'PART':'ARR'}</span>
+    <span class="wh"><b>${esc(x.number||'—')}</b> <span class="city">${esc(x.airline||'')}</span><span class="cy">${dep?'→':'←'} ${esc(other)}${x.model?' · '+esc(x.model):''}</span></span>
+    <span style="text-align:right;font-size:12px">${real?esc(hm(real)):''}${dd}<br><span class="st ${cls}">${esc(st)}</span></span></div>`;
+}
+async function runAirportSearch() {
+  const code = $('apCode').value.trim().toUpperCase();
+  if (!code) { $('apMsg').textContent = 'Inserisci un codice aeroporto ICAO o IATA.'; return; }
+  $('apMsg').textContent = 'Ricerca in corso…'; $('apList').innerHTML = ''; $('apGo').disabled = true;
+  const [off, dur] = $('apWin').value.split(',').map(Number);
+  const res = await window.api.airportBoard({ code, offset:off, duration:dur });
+  $('apGo').disabled = false;
+  if (res.error) { $('apMsg').textContent = res.error; return; }
+  const dir = $('apDir').value;
+  const rows = [...(dir !== 'arr' ? res.departures.map(x => [x, true]) : []), ...(dir !== 'dep' ? res.arrivals.map(x => [x, false]) : [])]
+    .sort((a, b) => String(a[0].sched || '').localeCompare(String(b[0].sched || '')));
+  if (!rows.length) { $('apMsg').textContent = 'Nessun volo trovato nella finestra scelta.'; return; }
+  $('apMsg').textContent = `${rows.length} voli · orari locali dell'aeroporto · aggiornato alle ${new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}`;
+  $('apList').innerHTML = rows.map(([x, d]) => apRow(x, d)).join('');
+}
+$('apGo').addEventListener('click', runAirportSearch);
+$('apCode').addEventListener('keydown', e => { if (e.key === 'Enter') runAirportSearch(); });
+
+// ---------- riconoscimento del modello (in background, con cache) ----------
+let typeBusy = false, typeSave = null;
+const tried = new Set();
+async function typeTick() {
+  if (typeBusy || document.hidden) return;
+  let target = null;
+  for (const p of planes.values()) {
+    const h = p.s[0];
+    if (!p.shown || types[h] !== undefined || tried.has(h) || p.s[17] === 16 || p.s[17] === 17) continue;
+    if (h === selected) { target = p; break; }
+    if (!target) target = p;
+  }
+  if (!target) return;
+  const hex = target.s[0];
+  typeBusy = true; tried.add(hex);
+  try {
+    const res = await window.api.typeLookup(hex);
+    if (res && !res.error) {
+      types[hex] = res.type || '';
+      const keys = Object.keys(types);
+      if (keys.length > 6000) keys.slice(0, 1000).forEach(k => delete types[k]);
+      clearTimeout(typeSave); typeSave = setTimeout(() => store.set('types', types), 5000);
+      const q = planes.get(hex); if (q && q.shown) updateMarker(q);
+    }
+  } finally { typeBusy = false; }
+}
+setInterval(typeTick, 900);
+
 poll();
 </script>
 </body>

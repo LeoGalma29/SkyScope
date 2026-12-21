@@ -4,5 +4,8 @@ contextBridge.exposeInMainWorld('api', {
   flightInfo: (hex, callsign) => ipcRenderer.invoke('flight-info', { hex, callsign }),
   keyStatus: () => ipcRenderer.invoke('key-status'),
   setKey: (k) => ipcRenderer.invoke('set-key', k),
-  openExternal: (url) => ipcRenderer.invoke('open-external', url)
+  openExternal: (url) => ipcRenderer.invoke('open-external', url),
+  typeLookup: (hex) => ipcRenderer.invoke('type-lookup', hex),
+  airportBoard: (args) => ipcRenderer.invoke('airport-board', args),
+  airportSchedule: (code, direction) => ipcRenderer.invoke('airport-schedule', { code, direction })
 });
