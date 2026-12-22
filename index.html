@@ -6,6 +6,8 @@
 <title>SkyScope</title>
 <link rel="stylesheet" href="node_modules/leaflet/dist/leaflet.css">
 <link rel="stylesheet" href="renderer/style.css">
+<link rel="stylesheet" href="renderer/scrollbar.css">
+<link rel="stylesheet" href="renderer/airlines.css">
 </head>
 <body class="labels zl">
 <div id="app">
@@ -70,6 +72,9 @@
         <select id="gLang"><option value="auto" data-i18n="langAuto"></option><option value="it">Italiano</option><option value="en">English</option></select>
         <h4 data-i18n="genUnits"></h4>
         <select id="gUnits"><option value="avi" data-i18n="unitsAvi"></option><option value="metric" data-i18n="unitsMetric"></option></select>
+        <h4 data-i18n="genLabels"></h4>
+        <select id="gLabelMode"><option value="callsign" data-i18n="lmCall"></option><option value="logo" data-i18n="lmLogo"></option></select>
+        <p class="note" data-i18n="lmNote"></p>
         <h4 data-i18n="genMap"></h4>
         <div class="seg" id="gMap">
           <button data-map="dark"><span class="sw sw-dark"></span><span data-i18n="mapDark"></span></button>
@@ -117,6 +122,8 @@
         <ul><li data-i18n-html="crOsmHtml"></li><li data-i18n-html="crEoxHtml"></li></ul>
         <h4 data-i18n="crAirports"></h4>
         <ul><li data-i18n-html="crOaHtml"></li></ul>
+        <h4 data-i18n="crAirlines"></h4>
+        <ul><li data-i18n-html="crOfHtml"></li><li data-i18n-html="crLogosHtml"></li></ul>
         <h4 data-i18n="crIcons"></h4>
         <p data-i18n="crIconsTxt"></p>
         <h4 data-i18n="crLibs"></h4>
@@ -143,6 +150,8 @@
 
 <script src="node_modules/leaflet/dist/leaflet.js"></script>
 <script src="renderer/i18n.js"></script>
+<script src="renderer/airlines-data.js"></script>
+<script src="renderer/airlines.js"></script>
 <script src="renderer/app.js"></script>
 <script src="renderer/airports.js"></script>
 </body>

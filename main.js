@@ -57,7 +57,7 @@ const MSG = {
 };
 const M = (k, ...a) => (MSG[lang][k] || MSG.it[k] || k).replace(/\{(\d)\}/g, (_, i) => a[i]);
 
-const ALLOWED_HOSTS = ['planespotters.net', 'airport-data.com', 'rapidapi.com', 'opensky-network.org', 'openstreetmap.org', 'adsbdb.com', 'hexdb.io', 'aerodatabox.com', 'leafletjs.com', 'electronjs.org', 'ourairports.com', 's2maps.eu', 'eox.at', 'github.com'];
+const ALLOWED_HOSTS = ['planespotters.net', 'airport-data.com', 'rapidapi.com', 'opensky-network.org', 'openstreetmap.org', 'adsbdb.com', 'hexdb.io', 'aerodatabox.com', 'leafletjs.com', 'electronjs.org', 'ourairports.com', 's2maps.eu', 'eox.at', 'github.com', 'openflights.org'];
 function openSafe(url) {
   try {
     const u = new URL(url);

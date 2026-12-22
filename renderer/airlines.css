@@ -1,0 +1,5 @@
+/* SkyScope - badge e logo delle compagnie aeree */
+.alogo { display:inline-flex; align-items:center; vertical-align:middle; pointer-events:none; }
+.abadge { font:700 10px/1 "Segoe UI",system-ui,sans-serif; letter-spacing:.4px; color:#fff; padding:3px 5px; border-radius:5px; border:1px solid rgba(255,255,255,.25); box-shadow:0 1px 3px rgba(0,0,0,.6); }
+/* piastra chiara dietro al logo: resta leggibile sia sulla mappa scura sia su quella satellitare */
+.alimg { object-fit:contain; background:#fff; border-radius:5px; padding:2px 3px; box-shadow:0 1px 3px rgba(0,0,0,.6); max-width:64px; }
