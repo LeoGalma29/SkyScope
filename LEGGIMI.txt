@@ -5,22 +5,52 @@ SkyScope - tracker voli per Windows (Electron)
      npm install
      npm start          (avvia l'app)
      npm run build      (crea l'eseguibile .exe portable in dist/)
+     npm run dist       (crea installer + portable in dist/)
 
-Note: dati OpenSky anonimi = aggiornamento ogni 20 s e limite giornaliero di richieste.
-Per limiti più alti, registra un account gratuito su opensky-network.org.
+Note: senza account OpenSky hai 400 crediti al giorno; con un account gratuito 4.000.
+Per collegarlo: accedi su opensky-network.org, apri la pagina Account, crea un "API client"
+e incolla client ID e secret in Impostazioni > Chiavi API. La barra laterale mostra
+i crediti rimasti oggi, letti direttamente da OpenSky.
+
+Scorciatoie: Ctrl+F cerca, Invio apre il primo risultato, Esc chiude la scheda.
+Nella scheda di un aereo, "Segui aereo" lo tiene al centro della mappa.
+La scia mostra tutto il percorso del volo dal decollo (OpenSky), colorata per quota;
+"Tutta la rotta" adatta la mappa per vederlo intero.
 
 --- Foto, rotta e orari ---
 - Foto: Planespotters.net (hex e registrazione), airport-data.com e adsbdb, con galleria e crediti.
-- Rotta e tipo di aeromobile: adsbdb.com (gratuito, senza chiave).
+- Rotta: adsbdb.com e hexdb.io (gratuiti, senza chiave), verificata sul decollo reale del volo
+  (inizio del tracciato OpenSky) e sulla direzione di volo. Se i database sbagliano, la partenza
+  viene presa dal tracciato e la destinazione resta "?".
 - Orari schedulati e reali: servono una chiave AeroDataBox (RapidAPI, piano gratuito disponibile).
-  Incollala nel campo in basso nel pannello laterale: viene salvata solo sul tuo PC.
+  Incollala in Impostazioni > Chiavi API: viene salvata solo sul tuo PC, cifrata con il tuo account Windows.
+
+--- Aeroporti ---
+Circa 73.000 aeroporti, eliporti e idroscali (OurAirports, pubblico dominio), inclusi nell'app.
+Compaiono in base allo zoom: prima i grandi, poi i medi, i piccoli solo da vicino.
+Clic su un aeroporto: nome, codici, altitudine e pulsante "Partenze e arrivi".
+Si spengono con la casella "Aeroporti" nella barra laterale.
 
 --- Impostazioni (icona ingranaggio in alto a sinistra) ---
-- Chiavi API: dove inserire la chiave AeroDataBox.
+- Generale: lingua (automatica, italiano, inglese), unità (piedi/nodi o metri/km/h),
+  mappa (scura, chiara, satellite), aeroporti, guida iniziale.
+- Chiavi API: account OpenSky (client ID e secret) e chiave AeroDataBox.
 - Orari aeroporto: cerca partenze/arrivi di un aeroporto per codice ICAO o IATA (richiede la chiave).
-- Diritti d'autore: fonti dati, foto, mappa e licenze delle librerie usate.
+- Diritti d'autore: fonti dati, foto, mappe e licenze delle librerie usate.
 
 --- Icone per tipo di aeromobile ---
-La forma dell'icona varia in base alla categoria ADS-B trasmessa dal velivolo
-(jet/airliner, leggero, elicottero, aliante, dirigibile/pallone, drone). Non tutti
-i transponder la trasmettono: se assente, l'aereo resta con la sagoma generica.
+La forma dell'icona varia in base al modello (dal tipo ICAO) o alla categoria ADS-B
+trasmessa dal velivolo (jet, regionale, executive, turboelica, leggero, elicottero,
+aliante, pallone, drone). Se non è nota, l'aereo resta con la sagoma generica.
+
+--- Pubblicazione su GitHub ---
+Il progetto è pronto per GitHub: README in inglese, licenza MIT, .gitignore e
+build automatica (.github/workflows/build.yml). Creando un tag come v1.1.0 GitHub
+costruisce installer e portable e li allega a una nuova release.
+Prima di pubblicare: in package.json e LICENSE cambia "SkyScope contributors" con il tuo nome
+o nickname, se vuoi comparire come autore.
+
+--- Build locale: errore "Cannot create symbolic link" ---
+Su Windows senza "Modalità sviluppatore" electron-builder può fallire mentre estrae i suoi
+strumenti di firma. Soluzioni: attiva Impostazioni > Sistema > Per sviluppatori > Modalità
+sviluppatore, oppure lancia il terminale come amministratore. Su GitHub non succede.

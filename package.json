@@ -1,12 +1,14 @@
 {
   "name": "skyscope",
-  "version": "1.0.0",
-  "description": "SkyScope - tracker voli in tempo reale",
-  "author": "Il tuo nome",
+  "version": "1.1.0",
+  "description": "SkyScope - live flight tracker for Windows (OpenSky ADS-B data)",
+  "author": "SkyScope contributors",
+  "license": "MIT",
+  "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis",
+    "dist": "electron-builder --win nsis portable",
     "build": "electron-builder --win portable"
   },
   "dependencies": { "leaflet": "^1.9.4" },
@@ -14,15 +16,17 @@
   "build": {
     "appId": "it.skyscope.app",
     "productName": "SkyScope",
-    "files": ["main.js", "preload.js", "index.html", "node_modules/leaflet/dist/**"],
+    "files": ["main.js", "preload.js", "index.html", "renderer/**", "assets/**", "data/airports.json", "node_modules/leaflet/dist/**"],
     "directories": { "output": "dist", "buildResources": "build" },
-    "win": { "target": "nsis" },
+    "win": { "target": ["nsis", "portable"] },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "SkyScope"
-    }
+      "shortcutName": "SkyScope",
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "portable": { "artifactName": "${productName}-Portable-${version}.${ext}" }
   }
 }

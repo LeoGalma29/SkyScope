@@ -1,11 +1,14 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
   fetchStates: (bbox) => ipcRenderer.invoke('fetch-states', bbox),
-  flightInfo: (hex, callsign, lat, lon, ground) => ipcRenderer.invoke('flight-info', { hex, callsign, lat, lon, ground }),
+  flightInfo: (hex, callsign, lat, lon, ground, heading) => ipcRenderer.invoke('flight-info', { hex, callsign, lat, lon, ground, heading }),
   keyStatus: () => ipcRenderer.invoke('key-status'),
   setKey: (k) => ipcRenderer.invoke('set-key', k),
+  setOpenSky: (id, secret) => ipcRenderer.invoke('set-opensky', { id, secret }),
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   typeLookup: (hex) => ipcRenderer.invoke('type-lookup', hex),
   airportBoard: (args) => ipcRenderer.invoke('airport-board', args),
-  airportSchedule: (code, direction) => ipcRenderer.invoke('airport-schedule', { code, direction })
+  airports: () => ipcRenderer.invoke('airports'),
+  setLang: (l) => ipcRenderer.invoke('set-lang', l),
+  flightTrack: (hex) => ipcRenderer.invoke('flight-track', hex)
 });

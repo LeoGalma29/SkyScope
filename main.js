@@ -1,17 +1,100 @@
-const { app, BrowserWindow, ipcMain, net, session, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, net, session, shell, safeStorage, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
 const cfgPath = () => path.join(app.getPath('userData'), 'settings.json');
 const readCfg = () => { try { return JSON.parse(fs.readFileSync(cfgPath(), 'utf8')); } catch { return {}; } };
-const writeCfg = (c) => fs.writeFileSync(cfgPath(), JSON.stringify(c));
+const writeCfg = (c) => { try { fs.writeFileSync(cfgPath(), JSON.stringify(c)); } catch { /* disco non scrivibile: si ignora */ } };
+
+// ---- chiavi e segreti: cifrati con le credenziali di Windows (DPAPI) quando possibile ----
+const canEncrypt = () => { try { return safeStorage.isEncryptionAvailable(); } catch { return false; } };
+function getSecret(name) {
+  const v = readCfg()[name];
+  if (typeof v !== 'string' || !v) return null;
+  if (v.startsWith('enc:')) {
+    try { return safeStorage.decryptString(Buffer.from(v.slice(4), 'base64')); } catch { return null; }
+  }
+  return v; // valore in chiaro di una versione precedente: verrà cifrato al prossimo salvataggio
+}
+function setSecret(c, name, value) {
+  const v = (value || '').trim();
+  if (!v) { delete c[name]; return; }
+  c[name] = canEncrypt() ? 'enc:' + safeStorage.encryptString(v).toString('base64') : v;
+}
+// cifra le chiavi salvate in chiaro dalle versioni precedenti
+function migrateSecrets() {
+  if (!canEncrypt()) return;
+  const c = readCfg(); let changed = false;
+  for (const k of ['adbKey', 'osId', 'osSecret']) {
+    if (typeof c[k] === 'string' && c[k] && !c[k].startsWith('enc:')) { setSecret(c, k, c[k]); changed = true; }
+  }
+  if (changed) writeCfg(c);
+}
+
+// ---- messaggi del processo principale, in italiano e inglese ----
+let lang = 'it';
+const MSG = {
+  it: {
+    osBadCreds: 'Client ID o secret OpenSky non validi', osHttp: 'Accesso OpenSky non riuscito (HTTP {0})',
+    osNoToken: 'Risposta OpenSky senza token', osUnreachable: 'Server di accesso OpenSky non raggiungibile',
+    badArea: 'Area non valida', badKey: 'Chiave API non valida', rateLimited: 'Limite di richieste raggiunto',
+    noLeg: 'Nessun volo in corso corrispondente a questo aereo', noSchedule: 'Nessun dato orari per questo volo',
+    badHex: 'Codice ICAO24 non valido', noAdbKey: 'Chiave AeroDataBox mancante: aggiungila nella scheda Chiavi API',
+    badAirport: 'Codice aeroporto non valido', badKeyPlan: 'Chiave API non valida o piano non abilitato',
+    airportNotFound: 'Aeroporto non trovato o non coperto da AeroDataBox', httpError: 'Errore HTTP {0}', needSecret: 'Inserisci anche il client secret',
+    noAirports: 'Dati degli aeroporti non disponibili', noTrack: 'Tracciato non disponibile per questo volo'
+  },
+  en: {
+    osBadCreds: 'Invalid OpenSky client ID or secret', osHttp: 'OpenSky sign-in failed (HTTP {0})',
+    osNoToken: 'OpenSky replied without a token', osUnreachable: 'OpenSky sign-in server unreachable',
+    badArea: 'Invalid area', badKey: 'Invalid API key', rateLimited: 'Request limit reached',
+    noLeg: 'No current flight matches this aircraft', noSchedule: 'No schedule data for this flight',
+    badHex: 'Invalid ICAO24 code', noAdbKey: 'AeroDataBox key missing: add it in the API keys tab',
+    badAirport: 'Invalid airport code', badKeyPlan: 'Invalid API key or plan not enabled',
+    airportNotFound: 'Airport not found or not covered by AeroDataBox', httpError: 'HTTP error {0}', needSecret: 'Enter the client secret too',
+    noAirports: 'Airport data not available', noTrack: 'No track available for this flight'
+  }
+};
+const M = (k, ...a) => (MSG[lang][k] || MSG.it[k] || k).replace(/\{(\d)\}/g, (_, i) => a[i]);
+
+const ALLOWED_HOSTS = ['planespotters.net', 'airport-data.com', 'rapidapi.com', 'opensky-network.org', 'openstreetmap.org', 'adsbdb.com', 'hexdb.io', 'aerodatabox.com', 'leafletjs.com', 'electronjs.org', 'ourairports.com', 's2maps.eu', 'eox.at', 'github.com'];
+function openSafe(url) {
+  try {
+    const u = new URL(url);
+    if (u.protocol === 'https:' && ALLOWED_HOSTS.some(h => u.hostname === h || u.hostname.endsWith('.' + h))) shell.openExternal(u.href);
+  } catch { /* ignora */ }
+}
+
+// la finestra riapre con posizione e dimensione dell'ultima volta, se ancora visibili su uno schermo
+function savedBounds() {
+  const b = readCfg().win;
+  if (!b || !(b.width > 400) || !(b.height > 300)) return { width: 1280, height: 800 };
+  const visible = screen.getAllDisplays().some(d => {
+    const a = d.workArea;
+    return b.x + 100 > a.x && b.x < a.x + a.width - 100 && b.y >= a.y - 10 && b.y < a.y + a.height - 100;
+  });
+  return visible ? b : { width: b.width, height: b.height };
+}
 
 function createWindow() {
+  const b = savedBounds();
   const win = new BrowserWindow({
-    width: 1280, height: 800, backgroundColor: '#0b1220', title: 'SkyScope',
-    webPreferences: { preload: path.join(__dirname, 'preload.js') }
+    ...b, minWidth: 900, minHeight: 560, backgroundColor: '#0a0f1c', title: 'SkyScope', show: false,
+    icon: path.join(__dirname, 'assets', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
+  if (readCfg().winMax) win.maximize();
   win.setMenuBarVisibility(false);
+  win.once('ready-to-show', () => win.show());
+  // nessuna navigazione o finestra nuova dentro l'app: i link esterni consentiti vanno al browser
+  win.webContents.setWindowOpenHandler(({ url }) => { openSafe(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file://')) { e.preventDefault(); openSafe(url); } });
+  win.on('close', () => {
+    const c = readCfg();
+    c.winMax = win.isMaximized();
+    if (!win.isMaximized() && !win.isMinimized()) c.win = win.getBounds();
+    writeCfg(c);
+  });
   win.loadFile('index.html');
 }
 
@@ -23,14 +106,48 @@ async function getJson(url, headers = {}) {
   } catch { return null; }
 }
 
-// ---- posizioni live (OpenSky) ----
-ipcMain.handle('fetch-states', async (_e, bbox) => {
-  const { lamin, lomin, lamax, lomax } = bbox;
-  const url = `https://opensky-network.org/api/states/all?lamin=${lamin}&lomin=${lomin}&lamax=${lamax}&lomax=${lomax}&extended=1`;
+// ---- account OpenSky (OAuth2 client credentials) ----
+// Senza account: 400 crediti al giorno. Con un client API gratuito: 4.000 al giorno.
+const OS_TOKEN_URL = 'https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token';
+let osToken = null; // { value, exp }
+let osTokenError = null;
+async function requestToken(id, secret) {
+  const body = new URLSearchParams({ grant_type: 'client_credentials', client_id: id, client_secret: secret }).toString();
   try {
-    const r = await net.fetch(url);
-    if (!r.ok) return { error: `HTTP ${r.status}`, status: r.status, retryAfter: r.headers.get('x-rate-limit-retry-after-seconds') };
-    return await r.json();
+    const r = await net.fetch(OS_TOKEN_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+    if (r.status === 400 || r.status === 401) return { error: M('osBadCreds') };
+    if (!r.ok) return { error: M('osHttp', r.status) };
+    const j = await r.json();
+    if (!j.access_token) return { error: M('osNoToken') };
+    return { value: j.access_token, exp: Date.now() + Math.max(60, (j.expires_in || 1800) - 60) * 1000 };
+  } catch (err) { return { error: M('osUnreachable') }; }
+}
+async function openSkyAuth() {
+  const id = getSecret('osId'), secret = getSecret('osSecret');
+  if (!id || !secret) { osToken = null; return null; }
+  if (osToken && Date.now() < osToken.exp) return osToken.value;
+  const t = await requestToken(id, secret);
+  if (t.error) { osToken = null; osTokenError = t.error; return null; }
+  osToken = t; osTokenError = null;
+  return t.value;
+}
+
+// ---- posizioni live (OpenSky) ----
+const num = (v, a, b) => { const n = Number(v); return Number.isFinite(n) ? Math.max(a, Math.min(b, n)).toFixed(3) : null; };
+ipcMain.handle('fetch-states', async (_e, bbox) => {
+  const lamin = num(bbox?.lamin, -90, 90), lamax = num(bbox?.lamax, -90, 90), lomin = num(bbox?.lomin, -180, 180), lomax = num(bbox?.lomax, -180, 180);
+  if ([lamin, lamax, lomin, lomax].includes(null)) return { error: M('badArea') };
+  const url = `https://opensky-network.org/api/states/all?lamin=${lamin}&lomin=${lomin}&lamax=${lamax}&lomax=${lomax}&extended=1`;
+  const go = async (token) => net.fetch(url, token ? { headers: { Authorization: `Bearer ${token}` } } : {});
+  try {
+    let token = await openSkyAuth();
+    let r = await go(token);
+    if (r.status === 401 && token) { osToken = null; token = await openSkyAuth(); r = await go(token); } // token scaduto in anticipo
+    const remaining = r.headers.get('x-rate-limit-remaining');
+    const meta = { authed: !!token, authError: osTokenError, remaining: remaining != null ? Number(remaining) : null };
+    if (!r.ok) return { ...meta, error: `HTTP ${r.status}`, status: r.status, retryAfter: r.headers.get('x-rate-limit-retry-after-seconds') };
+    const j = await r.json();
+    return { ...meta, time: j.time, states: j.states || [] };
   } catch (err) {
     return { error: String(err) };
   }
@@ -91,8 +208,8 @@ async function getSchedule(hex, key, pos) {
     const ds = new Date(now + off * 864e5).toISOString().slice(0, 10);
     try {
       const r = await net.fetch(`https://aerodatabox.p.rapidapi.com/flights/icao24/${hex}/${ds}`, { headers });
-      if (r.status === 401 || r.status === 403) return { error: 'Chiave API non valida' };
-      if (r.status === 429) return { error: 'Limite di richieste raggiunto' };
+      if (r.status === 401 || r.status === 403) return { error: M('badKey') };
+      if (r.status === 429) return { error: M('rateLimited') };
       if (!r.ok) continue;
       const arr = await r.json();
       if (!Array.isArray(arr) || !arr.length) continue;
@@ -101,50 +218,124 @@ async function getSchedule(hex, key, pos) {
       if (f) return flightShape(f);
     } catch { /* prova il giorno successivo */ }
   }
-  return { error: sawData ? 'Nessun volo in corso corrispondente a questo aereo' : 'Nessun dato orari per questo volo' };
+  return { error: sawData ? M('noLeg') : M('noSchedule') };
 }
 
-// ---- orari schedulati/reali per aeroporto (FIDS AeroDataBox) ----
-async function getAirportSchedule(code, direction, key) {
-  const headers = { 'x-rapidapi-key': key, 'x-rapidapi-host': 'aerodatabox.p.rapidapi.com' };
-  const codeType = code.trim().length === 3 ? 'iata' : 'icao';
-  const from = new Date(); from.setUTCMinutes(0, 0, 0);
-  const to = new Date(from.getTime() + 12 * 3600 * 1000);
-  const fmt = d => d.toISOString().slice(0, 16);
-  const dir = direction === 'arr' ? 'Arrival' : direction === 'dep' ? 'Departure' : 'Both';
-  const url = `https://aerodatabox.p.rapidapi.com/flights/airports/${codeType}/${encodeURIComponent(code.trim().toUpperCase())}/${fmt(from)}/${fmt(to)}`
-    + `?direction=${dir}&withLeg=true&withCancelled=true&withCodeshared=true&withCargo=false&withPrivate=false&withLocation=false`;
-  try {
-    const r = await net.fetch(url, { headers });
-    if (r.status === 401 || r.status === 403) return { error: 'Chiave API non valida' };
-    if (r.status === 429) return { error: 'Limite di richieste raggiunto' };
-    if (r.status === 404) return { error: 'Aeroporto non trovato o non coperto da AeroDataBox' };
-    if (!r.ok) return { error: `HTTP ${r.status}` };
-    const j = await r.json();
-    const deps = (j.departures || []).map(f => ({ ...flightShape(f), kind: 'dep' }));
-    const arrs = (j.arrivals || []).map(f => ({ ...flightShape(f), kind: 'arr' }));
-    return { flights: [...deps, ...arrs], windowFrom: fmt(from), windowTo: fmt(to) };
-  } catch (err) {
-    return { error: String(err) };
+// ---- verifica della tratta ----
+// I database di rotte per callsign (adsbdb, hexdb.io) sono statici e sbagliano spesso: un callsign
+// può aver cambiato tratta o fare più tratte al giorno. Si confrontano con ciò che l'aereo fa davvero:
+// l'aeroporto da cui è decollato (inizio del tracciato OpenSky) e la direzione in cui vola.
+async function getText(url) {
+  try { const r = await net.fetch(url); return r.ok ? (await r.text()).trim() : null; } catch { return null; }
+}
+let apIndex = null;
+async function airportIndex() {
+  if (apIndex) return apIndex;
+  const d = await loadAirports();
+  if (!d?.airports) return null;
+  const byIata = new Map(), byIcao = new Map(), main = [];
+  for (const a of d.airports) {
+    const [, , type, ident, icao, iata] = a;
+    if (iata && (!byIata.has(iata) || type < byIata.get(iata)[2])) byIata.set(iata, a);
+    if (icao) byIcao.set(icao, a);
+    if (ident) byIcao.set(ident, byIcao.get(ident) || a);
+    if (type <= 2) main.push(a);              // grandi, medi e piccoli (non eliporti/idroscali)
   }
+  return (apIndex = { byIata, byIcao, main });
+}
+const apRec = (a) => a && { iata: a[5] || null, icao: a[4] || a[3], name: a[6], city: a[7], lat: a[0], lon: a[1] };
+const apDb = (x) => x && typeof x.latitude === 'number' && { iata: x.iata_code || null, icao: x.icao_code || null, name: x.name, city: x.municipality, lat: x.latitude, lon: x.longitude };
+function bearing(a, b) {
+  const y = Math.sin(rad(b.lon - a.lon)) * Math.cos(rad(b.lat));
+  const x = Math.cos(rad(a.lat)) * Math.sin(rad(b.lat)) - Math.sin(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.cos(rad(b.lon - a.lon));
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+const angDiff = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+const sameAp = (a, b) => !!(a && b && ((a.icao && a.icao === b.icao) || km(a, b) < 15));
+
+// aeroporto di decollo: il tracciato deve iniziare a terra o a bassa quota vicino a una pista
+async function takeoffAirport(trk) {
+  const path = trk?.path;
+  if (!path?.length || !(trk.end && Date.now() / 1000 - trk.end < 30 * 60)) return null;
+  // i primi punti (rullaggio) possono avere quote sballate: si cerca il primo punto a terra o basso
+  // tra i primi 6, purché quelli prima siano ancora vicini (stesso aeroporto)
+  let p0 = null;
+  for (const p of path.slice(0, 6)) {
+    if (km({ lat: p[1], lon: p[2] }, { lat: path[0][1], lon: path[0][2] }) > 8) break;
+    if (p[4] || (p[3] != null && p[3] < 1500)) { p0 = p; break; }
+  }
+  if (!p0) return null;
+  const idx = await airportIndex(); if (!idx) return null;
+  const at = { lat: p0[1], lon: p0[2] };
+  let best = null, bestScore = Infinity;
+  for (const a of idx.main) {
+    if (Math.abs(a[0] - at.lat) > 0.2 || Math.abs(a[1] - at.lon) > 0.3) continue;
+    const d = km(at, { lat: a[0], lon: a[1] });
+    if (d > 12) continue;
+    const score = d - (a[2] === 0 ? 4 : a[2] === 1 ? 2 : 0) - (a[9] ? 1 : 0);   // a parità, aeroporti di linea
+    if (score < bestScore) { best = a; bestScore = score; }
+  }
+  return apRec(best);
+}
+
+async function resolveRoute(pos, dbRoute, hexdbText, trk) {
+  const cands = [];
+  if (dbRoute) { const o = apDb(dbRoute.origin), d = apDb(dbRoute.destination); if (o && d) cands.push({ origin: o, dest: d, db: 'adsbdb', airline: dbRoute.airline?.name }); }
+  if (hexdbText && /^[A-Z0-9]{3,4}(-[A-Z0-9]{3,4})+$/.test(hexdbText)) {
+    const idx = await airportIndex();
+    const legs = hexdbText.split('-').map(c => apRec(idx && (c.length === 3 ? idx.byIata.get(c) : idx.byIcao.get(c))));
+    for (let i = 0; i + 1 < legs.length; i++) if (legs[i] && legs[i + 1]) cands.push({ origin: legs[i], dest: legs[i + 1], db: 'hexdb.io' });
+  }
+  const takeoff = await takeoffAirport(trk);
+  const first = trk?.path?.[0] ? { lat: trk.path[0][1], lon: trk.path[0][2] } : null;
+  const air = pos && !pos.ground;
+  let best = null, bestScore = Infinity;
+  for (const c of cands) {
+    if (sameAp(c.origin, c.dest)) continue;
+    let score = 0;
+    if (takeoff) {
+      if (!sameAp(c.origin, takeoff)) continue;                 // non è partito da lì: tratta di un altro volo
+    } else if (!onTheWay(pos, c.origin, c.dest)) continue;
+    if (air) {
+      const toDest = km(pos, c.dest);
+      if (pos.heading != null && toDest > 60) {
+        const diff = angDiff(pos.heading, bearing(pos, c.dest));
+        // appena decollato può ancora girare: il controllo si fa stretto solo lontano dalla partenza
+        const limit = takeoff && km(pos, c.origin) < 150 ? 120 : 75;
+        if (diff > limit) continue;
+        score += diff;
+      }
+      // dal primo punto noto l'aereo si deve essere avvicinato alla destinazione
+      if (first && km(first, pos) > 50 && km(first, c.dest) < toDest) continue;
+    }
+    if (score < bestScore) { best = c; bestScore = score; }
+  }
+  if (best) return { route: { airline: best.airline, origin: best.origin, dest: best.dest, db: best.db, checked: !!takeoff }, routeRejected: false };
+  if (takeoff) return { route: { origin: takeoff, dest: null, fromTrack: true, dbWrong: cands.length > 0 }, routeRejected: false };
+  return { route: null, routeRejected: cands.length > 0 };
 }
 
 // ---- foto (più fonti), aeromobile, età, rotta ----
 const cache = new Map();
-const absUrl = (u, base) => { try { return new URL(u, base).href; } catch { return null; } };
-ipcMain.handle('flight-info', async (_e, { hex, callsign, lat, lon, ground }) => {
-  const pos = (typeof lat === 'number' && typeof lon === 'number') ? { lat, lon, ground: !!ground } : null;
+const CACHE_MAX = 300;
+const absUrl = (u, base) => { try { const x = new URL(u, base); return /^https?:$/.test(x.protocol) ? x.href : null; } catch { return null; } };
+ipcMain.handle('flight-info', async (_e, { hex, callsign, lat, lon, ground, heading }) => {
+  hex = String(hex || '').toLowerCase();
+  if (!/^[0-9a-f]{6}$/.test(hex)) return { error: M('badHex'), photos: [] };
+  const pos = (typeof lat === 'number' && typeof lon === 'number') ? { lat, lon, ground: !!ground, heading: Number.isFinite(heading) ? heading : null } : null;
   const hit = cache.get(hex);
   if (hit && Date.now() - hit.t < 5 * 60 * 1000) return hit.v;
-  const cs = (callsign || '').trim();
-  const key = readCfg().adbKey;
-  const [ps, ac, rt, sched, ad, meta] = await Promise.all([
+  const cs = String(callsign || '').trim().replace(/[^A-Za-z0-9]/g, '');
+  const key = getSecret('adbKey');
+  const [ps, ac, rt, sched, ad, meta, hx, trk] = await Promise.all([
     getJson(`https://api.planespotters.net/pub/photos/hex/${hex}`),
     getJson(`https://api.adsbdb.com/v0/aircraft/${hex}`),
     cs ? getJson(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(cs)}`) : null,
     key ? getSchedule(hex, key, pos) : null,
     getJson(`https://www.airport-data.com/api/ac_thumb.json?m=${hex.toUpperCase()}&n=3`),
-    getJson(`https://opensky-network.org/api/metadata/aircraft/icao/${hex}`)
+    getJson(`https://opensky-network.org/api/metadata/aircraft/icao/${hex}`),
+    cs ? getText(`https://hexdb.io/callsign-route-iata?callsign=${encodeURIComponent(cs)}`) : null,
+    getTrack(hex).catch(() => null)
   ]);
   const a = ac?.response?.aircraft;
   const reg = a?.registration || meta?.registration || null;
@@ -163,15 +354,7 @@ ipcMain.handle('flight-info', async (_e, { hex, callsign, lat, lon, ground }) =>
     add(a.url_photo || a.url_photo_thumbnail, reg ? `https://www.airport-data.com/aircraft/${encodeURIComponent(reg)}.html` : null, null, 'airport-data.com');
   }
 
-  const ap = (x) => x && ({ iata: x.iata_code, icao: x.icao_code, name: x.name, city: x.municipality });
-  const r = rt?.response?.flightroute;
-  // la rotta del database (per callsign) è statica e spesso errata: si scarta se non coerente con la posizione
-  const ll = (x) => (x && typeof x.latitude === 'number' && typeof x.longitude === 'number') ? { lat: x.latitude, lon: x.longitude } : null;
-  let route = null, routeRejected = false;
-  if (r) {
-    if (onTheWay(pos, ll(r.origin), ll(r.destination))) route = { airline: r.airline?.name, origin: ap(r.origin), dest: ap(r.destination) };
-    else routeRejected = true;
-  }
+  const { route, routeRejected } = await resolveRoute(pos, rt?.response?.flightroute, hx, trk);
   const regs = [a?.registration, meta?.registration].filter(Boolean);
   const regAlt = regs.length === 2 && regs[0].toUpperCase() !== regs[1].toUpperCase() ? regs[1] : null;
   const v = {
@@ -183,15 +366,10 @@ ipcMain.handle('flight-info', async (_e, { hex, callsign, lat, lon, ground }) =>
     schedule: sched,
     hasKey: !!key
   };
+  cache.delete(hex);
   cache.set(hex, { t: Date.now(), v });
+  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value); // scarta la voce più vecchia
   return v;
-});
-
-ipcMain.handle('airport-schedule', async (_e, { code, direction }) => {
-  const key = readCfg().adbKey;
-  if (!key) return { error: 'Serve una chiave AeroDataBox (scheda Chiavi API nelle Impostazioni)' };
-  if (!code || !code.trim()) return { error: 'Inserisci un codice aeroporto' };
-  return getAirportSchedule(code, direction, key);
 });
 
 // ---- tipo di aeromobile (ICAO) per scegliere l'icona ----
@@ -208,10 +386,10 @@ ipcMain.handle('type-lookup', async (_e, hex) => {
 
 // ---- voli schedulati di un aeroporto (AeroDataBox) ----
 ipcMain.handle('airport-board', async (_e, { code, offset, duration }) => {
-  const key = readCfg().adbKey;
-  if (!key) return { error: 'Chiave AeroDataBox mancante' };
+  const key = getSecret('adbKey');
+  if (!key) return { error: M('noAdbKey') };
   const c = String(code || '').toUpperCase();
-  if (!/^[A-Z0-9]{3,4}$/.test(c)) return { error: 'Codice aeroporto non valido' };
+  if (!/^[A-Z0-9]{3,4}$/.test(c)) return { error: M('badAirport') };
   const type = c.length === 3 ? 'iata' : 'icao';
   const off = Math.max(-720, Math.min(720, parseInt(offset, 10) || 0));
   const dur = Math.max(10, Math.min(720, parseInt(duration, 10) || 360));
@@ -219,10 +397,10 @@ ipcMain.handle('airport-board', async (_e, { code, offset, duration }) => {
     `&withLeg=true&direction=Both&withCancelled=true&withCodeshared=false&withCargo=false&withPrivate=false&withLocation=false`;
   try {
     const r = await net.fetch(url, { headers: { 'x-rapidapi-key': key, 'x-rapidapi-host': 'aerodatabox.p.rapidapi.com' } });
-    if (r.status === 401 || r.status === 403) return { error: 'Chiave API non valida o piano non abilitato' };
-    if (r.status === 429) return { error: 'Limite di richieste raggiunto' };
-    if (r.status === 404) return { error: 'Aeroporto non trovato' };
-    if (!r.ok) return { error: `Errore HTTP ${r.status}` };
+    if (r.status === 401 || r.status === 403) return { error: M('badKeyPlan') };
+    if (r.status === 429) return { error: M('rateLimited') };
+    if (r.status === 404) return { error: M('airportNotFound') };
+    if (!r.ok) return { error: M('httpError', r.status) };
     const j = await r.json();
     const t = (x) => x?.local || null;
     const norm = (f) => {
@@ -241,23 +419,89 @@ ipcMain.handle('airport-board', async (_e, { code, offset, duration }) => {
   } catch (e) { return { error: String(e) }; }
 });
 
-ipcMain.handle('key-status', () => !!readCfg().adbKey);
+ipcMain.handle('key-status', () => ({
+  adb: !!getSecret('adbKey'),
+  opensky: !!(getSecret('osId') && getSecret('osSecret')),
+  osId: getSecret('osId') || '',
+  encrypted: canEncrypt()
+}));
 ipcMain.handle('set-key', (_e, k) => {
   const c = readCfg();
-  if (k && k.trim()) c.adbKey = k.trim(); else delete c.adbKey;
+  setSecret(c, 'adbKey', k);
   writeCfg(c);
   cache.clear();
   return !!c.adbKey;
 });
-ipcMain.handle('open-external', (_e, url) => {
-  try {
-    const u = new URL(url);
-    const ok = ['planespotters.net','airport-data.com','rapidapi.com','opensky-network.org','openstreetmap.org','adsbdb.com','aerodatabox.com','leafletjs.com','electronjs.org'];
-    if (u.protocol === 'https:' && ok.some(h => u.hostname === h || u.hostname.endsWith('.' + h))) shell.openExternal(url);
-  } catch { /* ignora */ }
+// salva le credenziali OpenSky solo dopo averle provate; con id vuoto le cancella
+ipcMain.handle('set-opensky', async (_e, { id, secret } = {}) => {
+  id = String(id || '').trim(); secret = String(secret || '').trim();
+  const c = readCfg();
+  osToken = null; osTokenError = null;
+  if (!id) { delete c.osId; delete c.osSecret; writeCfg(c); return { ok: true, cleared: true }; }
+  if (!secret) secret = getSecret('osSecret') || '';
+  if (!secret) return { error: M('needSecret') };
+  const t = await requestToken(id, secret);
+  if (t.error) return { error: t.error };
+  setSecret(c, 'osId', id); setSecret(c, 'osSecret', secret); writeCfg(c);
+  osToken = t;
+  return { ok: true };
 });
+ipcMain.handle('open-external', (_e, url) => openSafe(url));
+ipcMain.handle('set-lang', (_e, l) => { if (MSG[l]) { lang = l; cache.clear(); } return lang; });
+
+// ---- tracciato completo del volo (OpenSky /tracks, sperimentale) ----
+// Restituisce i punti del volo in corso dal decollo: [tempo s, lat, lon, quota baro m, a terra 0/1].
+// Ha una quota di richieste separata da quella delle posizioni: si chiede solo per l'aereo selezionato e si tiene in cache.
+const trackCache = new Map();
+ipcMain.handle('flight-track', async (_e, hex) => {
+  hex = String(hex || '').toLowerCase();
+  if (!/^[0-9a-f]{6}$/.test(hex)) return { error: M('badHex') };
+  return getTrack(hex);
+});
+// la stessa richiesta serve alla scia e alla verifica della tratta: una sola chiamata alla volta per aereo
+function getTrack(hex) {
+  const hit = trackCache.get(hex);
+  if (hit && Date.now() - hit.t < 2 * 60 * 1000) return hit.p;
+  const p = fetchTrack(hex);
+  trackCache.delete(hex); trackCache.set(hex, { t: Date.now(), p });
+  if (trackCache.size > 100) trackCache.delete(trackCache.keys().next().value);
+  return p;
+}
+async function fetchTrack(hex) {
+  const url = `https://opensky-network.org/api/tracks/all?icao24=${hex}&time=0`;
+  const go = (token) => net.fetch(url, token ? { headers: { Authorization: `Bearer ${token}` } } : {});
+  let v;
+  try {
+    let token = await openSkyAuth();
+    let r = await go(token);
+    if (r.status === 401 && token) { osToken = null; token = await openSkyAuth(); r = await go(token); }
+    if (r.status === 404) v = { error: M('noTrack') };
+    else if (r.status === 429) v = { error: M('rateLimited') };
+    else if (!r.ok) v = { error: M('httpError', r.status) };
+    else {
+      const j = await r.json();
+      const path = (Array.isArray(j.path) ? j.path : [])
+        .filter(p => Array.isArray(p) && Number.isFinite(p[1]) && Number.isFinite(p[2]))
+        .map(p => [p[0], p[1], p[2], Number.isFinite(p[3]) ? p[3] : null, p[5] ? 1 : 0]);
+      v = path.length > 1 ? { start: j.startTime, end: j.endTime, path } : { error: M('noTrack') };
+    }
+  } catch { v = { error: M('noTrack') }; }
+  return v;
+}
+
+// ---- aeroporti (OurAirports, pubblico dominio), letti dal file incluso nell'app solo quando servono ----
+let airportsData = null;
+async function loadAirports() {
+  if (!airportsData) {
+    try { airportsData = JSON.parse(await fs.promises.readFile(path.join(__dirname, 'data', 'airports.json'), 'utf8')); }
+    catch { return null; }
+  }
+  return airportsData;
+}
+ipcMain.handle('airports', async () => (await loadAirports()) || { error: M('noAirports') });
 
 app.whenReady().then(() => {
+  migrateSecrets();
   session.defaultSession.webRequest.onBeforeSendHeaders(
     { urls: ['https://tile.openstreetmap.org/*'] },
     (details, cb) => {
