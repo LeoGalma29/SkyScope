@@ -434,17 +434,17 @@ async function loadInfo(p) {
 
 function select(hex, pan) {
   const p = planes.get(hex); if (!p) return;
-  if (selected !== hex) following = false;
+  if (selected !== hex) { following = false; resetPast(); }
   selected = hex;
   $('card').hidden = false;
-  refreshCard(); refreshInfo();
+  refreshCard(); refreshInfo(); renderPast();
   drawTrail();
   if (prefs.trail && (!p.track || Date.now() - p.track.at > 5*60*1000)) loadTrack(p);
   if (pan && p.disp) map.panTo([p.disp.lat, p.disp.lon], { animate:true });
   loadInfo(p);
   sync();
 }
-function deselect() { if (!selected) return; selected = null; following = false; $('card').hidden = true; drawTrail(); sync(); }
+function deselect() { if (!selected) return; selected = null; following = false; $('card').hidden = true; resetPast(); drawTrail(); sync(); }
 $('close').addEventListener('click', deselect);
 map.on('click', deselect);                                   // clic su un punto vuoto della mappa chiude la scheda
 map.on('dragstart', () => { if (following) { following = false; refreshCard(); } });
@@ -456,9 +456,156 @@ $('card').addEventListener('click', e => {
   if (act === 'follow') { following = !following; if (following && sp?.disp) map.panTo([sp.disp.lat, sp.disp.lon]); refreshCard(); return; }
   if (act === 'fit') { fitTrack(); return; }
   if (act === 'center' && sp?.disp) { map.setView([sp.disp.lat, sp.disp.lon], Math.max(map.getZoom(), 9)); return; }
+  if (act === 'hist') { loadPast(); return; }
+  if (act === 'histHide') { past.shown = null; past.msg = null; pastGroup.clearLayers(); renderPast(); return; }
+  if (act === 'plan') { if (plan.shown && plan.state === 'done') { plan.shown = false; planGroup.clearLayers(); renderPast(); } else loadPlan(); return; }
+  if (act === 'openKeys') { openSettings('keys'); return; }
+  const hr = e.target.closest('[data-hist]'); if (hr) { showPast(+hr.dataset.hist); return; }
   const nv = e.target.closest('[data-nav]');
   if (nv && selected) { pIdx.set(selected, (pIdx.get(selected)||0) + (+nv.dataset.nav)); const i = infos.get(selected); if (i && i !== 'loading') refreshInfo(); }
 });
+
+// ---------- voli precedenti e rotta pianificata ----------
+map.createPane('past').style.zIndex = 396;
+const pastRenderer = L.canvas({ pane:'past', padding:.3 });
+const pastGroup = L.layerGroup().addTo(map);
+const planGroup = L.layerGroup().addTo(map);
+const past = { hex:null, state:'idle', flights:[], error:null, shown:null, msg:null };
+const plan = { hex:null, state:'idle', plans:[], idx:0, error:null, shown:false };
+const fitPad = { paddingTopLeft:[60, 60], paddingBottomRight:[400, 60], maxZoom:11 };
+
+function resetPast() {
+  pastGroup.clearLayers(); planGroup.clearLayers();
+  Object.assign(past, { hex:null, state:'idle', flights:[], error:null, shown:null, msg:null });
+  Object.assign(plan, { hex:null, state:'idle', plans:[], idx:0, error:null, shown:false });
+  renderPast();
+}
+const fmtDay = ts => new Date(ts * 1000).toLocaleString(LOCALE(), { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
+
+function historyHTML() {
+  if (past.state === 'idle') return `<div class="note">${esc(t('histNote'))}</div>`;
+  if (past.state === 'loading') return '';
+  let h = past.error ? `<div class="note w">${esc(past.error)}</div>` : '';
+  if (!past.flights.length) return h + (past.error ? '' : `<div class="note">${esc(t('histNone'))}</div>`);
+  h += '<div class="hist">' + past.flights.map((f, i) =>
+    `<div class="hrow ${past.shown === i ? 'on' : ''}" data-hist="${i}"><span class="tm">${esc(fmtDay(f.first))}</span><span class="wh"><b>${esc(f.callsign || '—')}</b>` +
+    `<span class="cy">${esc((f.from || '?') + ' → ' + (f.to || '?'))}${f.hex !== past.hex ? ' · ' + esc(t('histOther')) : ''}</span></span>` +
+    `${f.same ? `<span class="st ok">${esc(t('histSame'))}</span>` : ''}</div>`).join('') + '</div>';
+  if (past.shown != null) h += `<div class="acts"><button class="btn sm" data-act="histHide">${esc(t('histHide'))}</button></div>`;
+  if (past.msg) h += `<div class="note">${esc(past.msg)}</div>`;
+  return h;
+}
+
+// raggruppa i punti consecutivi per procedura: SID, aerovie, STAR, tratti diretti
+function planGroups(nodes) {
+  const out = []; let cur = null;
+  for (const n of nodes) {
+    const key = n.via && n.via.ident ? n.via.type + ':' + n.via.ident : 'DCT';
+    if (!cur || cur.key !== key) { cur = { key, via:n.via && n.via.ident ? n.via : null, ids:[] }; out.push(cur); }
+    cur.ids.push(n.ident);
+  }
+  return out;
+}
+function planHTML() {
+  if (!plan.shown) return '';
+  if (plan.state === 'loading') return '';
+  if (plan.error) {
+    const needKey = !hasFpKey;
+    return `<div class="note w">${esc(needKey ? t('planNeedKey') : plan.error)}</div>` + (needKey ? `<div class="acts"><button class="btn sm" data-act="openKeys">${esc(t('planKeysBtn'))}</button></div>` : '');
+  }
+  const pl = plan.plans[plan.idx]; if (!pl) return '';
+  const sel = plan.plans.length > 1 ? `<select id="planSel">${plan.plans.map((p, i) =>
+    `<option value="${i}" ${i === plan.idx ? 'selected' : ''}>${esc(t('planOpt', { id:p.id, fn:p.flightNumber ? ' · ' + p.flightNumber : '', n:p.nodes.length, likes:p.likes }))}</option>`).join('')}</select>` : '';
+  const rows = planGroups(pl.nodes).map(g => {
+    let label, cls = '';
+    if (!g.via) { label = t('planDirect'); }
+    else if (g.via.type === 'SID') { label = 'SID ' + g.via.ident; cls = 'sid'; }
+    else if (g.via.type === 'STAR') { label = 'STAR ' + g.via.ident; cls = 'star'; }
+    else { label = t('planAirway') + ' ' + g.via.ident; cls = 'awy'; }
+    return `<div><span class="vt ${cls}">${esc(label)}</span><span class="wp">${g.ids.map(esc).join(' · ')}</span></div>`;
+  }).join('');
+  return `${sel}<div class="rt">${rows}</div><div class="note w">${esc(t('planWarn'))}</div><div class="note">${t('planAttrHtml')}</div>`;
+}
+
+function renderPast() {
+  const box = $('past'); if (!box) return;
+  if (!selected) { box.innerHTML = ''; return; }
+  box.innerHTML = `<h3>${esc(t('pastTitle'))}</h3><div class="acts">
+    <button class="btn sm ${past.state === 'done' ? 'on' : ''}" data-act="hist" ${past.state === 'loading' ? 'disabled' : ''}>${esc(past.state === 'loading' ? t('histLoading') : t('histBtn'))}</button>
+    <button class="btn sm ${plan.shown ? 'on' : ''}" data-act="plan" ${plan.state === 'loading' ? 'disabled' : ''}>${esc(plan.state === 'loading' ? t('planLoading') : t('planBtn'))}</button></div>` +
+    historyHTML() + planHTML();
+}
+
+async function loadPast() {
+  const p = planes.get(selected); if (!p) return;
+  const hex = p.s[0];
+  past.hex = hex; past.state = 'loading'; past.error = null; past.shown = null; past.msg = null; pastGroup.clearLayers(); renderPast();
+  const r = await window.api.flightHistory({ hex, callsign:(p.s[1] || '').trim(), windows:4 });
+  if (selected !== hex) return;
+  past.flights = (r && r.flights) || []; past.error = (r && r.error) || null; past.state = 'done'; renderPast();
+}
+
+// traccia reale di un volo passato, colorata per quota e tratteggiata per distinguerla dalla scia in corso
+async function showPast(i) {
+  const f = past.flights[i]; if (!f) return;
+  past.shown = i; past.msg = t('trackLoading'); pastGroup.clearLayers(); renderPast();
+  const r = await window.api.flightTrackAt({ hex:f.hex, first:f.first, last:f.last });
+  if (past.shown !== i || past.hex !== selected) return;
+  if (!r || !r.path || r.path.length < 2) { past.msg = (r && r.error) || t('histNoTrack'); renderPast(); return; }
+  const pts = r.path.map(q => [q[1], q[2], q[3], q[4]]);
+  let run = [[pts[0][0], pts[0][1]]], runColor = null;
+  const flush = () => { if (run.length > 1) L.polyline(run, { renderer:pastRenderer, color:runColor, weight:3.5, opacity:.95, dashArray:'7 5', interactive:false }).addTo(pastGroup); };
+  for (let k = 1; k < pts.length; k++) {
+    const a = pts[k-1], b = pts[k];
+    if (Math.abs(b[1] - a[1]) > 180) { flush(); run = [[b[0], b[1]]]; runColor = null; continue; }
+    const col = altColor(b[2], b[3]);
+    if (runColor && col !== runColor) { flush(); run = [[a[0], a[1]]]; }
+    runColor = col; run.push([b[0], b[1]]);
+  }
+  flush();
+  const end = (pt, fill, label, code, ts) => L.circleMarker([pt[0], pt[1]], { radius:5, color:'#0a0f1c', weight:1.5, fillColor:fill, fillOpacity:1 })
+    .bindTooltip(`${esc(label)}${code ? ' · ' + esc(code) : ''} · ${esc(fmtDay(ts))}`, { className:'aptip' }).addTo(pastGroup);
+  end(pts[0], '#2ee6a6', t('histStart'), f.from, f.first);
+  end(pts[pts.length-1], '#ff7b7b', t('histEnd'), f.to, f.last);
+  map.fitBounds(L.latLngBounds(pts.map(q => [q[0], q[1]])), fitPad);
+  past.msg = t('histTrackInfo', { n:r.path.length }); renderPast();
+}
+
+// partenza e destinazione dalla scheda: orari AeroDataBox o rotta verificata
+function routeAirports() {
+  const i = infos.get(selected); if (!i || i === 'loading') return null;
+  const from = i.schedule?.dep?.icao || i.route?.origin?.icao, to = i.schedule?.arr?.icao || i.route?.dest?.icao;
+  return from && to ? { from, to } : null;
+}
+function drawPlan() {
+  planGroup.clearLayers();
+  const pl = plan.plans[plan.idx]; if (!plan.shown || !pl) return;
+  L.polyline(pl.nodes.map(n => [n.lat, n.lon]), { color:'#e879f9', weight:2.5, opacity:.9, dashArray:'2 7', lineCap:'round', interactive:false }).addTo(planGroup);
+  pl.nodes.forEach((n, k) => {
+    if (n.type === 'APT' && (k === 0 || k === pl.nodes.length - 1)) return;
+    L.circleMarker([n.lat, n.lon], { radius:3.2, color:'#0a0f1c', weight:1, fillColor:'#e879f9', fillOpacity:1 })
+      .bindTooltip(esc(n.ident) + (n.via && n.via.ident ? ' · ' + esc(n.via.ident) : ''), { className:'aptip' }).addTo(planGroup);
+  });
+  map.fitBounds(L.latLngBounds(pl.nodes.map(n => [n.lat, n.lon])), fitPad);
+}
+async function loadPlan() {
+  const ap = routeAirports(), cs = (planes.get(selected)?.s[1] || '').trim();
+  plan.hex = selected; plan.shown = true; plan.error = null; plan.plans = []; plan.idx = 0; planGroup.clearLayers();
+  if (!ap) { plan.state = 'done'; plan.error = t('planNoAirports'); renderPast(); return; }
+  plan.state = 'loading'; renderPast();
+  const ai = airlineOf(cs), nums = [cs];
+  if (ai && ai.iata) nums.push(ai.iata + cs.replace(/^[A-Z]{3}/, ''));       // callsign ICAO (RYR23YD) -> numero IATA (FR23YD)
+  const hex = selected;
+  const r = await window.api.plannedRoute({ from:ap.from, to:ap.to, nums });
+  if (selected !== hex) return;
+  plan.state = 'done';
+  if (r && r.error) plan.error = r.error;
+  else { plan.plans = (r && r.plans) || []; if (!plan.plans.length) plan.error = t('planNone'); }
+  drawPlan(); renderPast();
+}
+$('card').addEventListener('change', e => { if (e.target.id === 'planSel') { plan.idx = +e.target.value; drawPlan(); renderPast(); } });
+$('saveFp').addEventListener('click', async () => { await window.api.setFpdbKey($('fpKey').value); $('fpKey').value = ''; await refreshKeyState(); renderPast(); });
+$('fpKey').addEventListener('keydown', e => { if (e.key === 'Enter') $('saveFp').click(); });
 
 // ---------- aggiornamento dati ----------
 let polling = false, nextAt = 0, lastReq = 0, blockedUntil = 0, failures = 0, lastOk = 0, lastRes = null;
@@ -557,6 +704,7 @@ for (const [id, key] of [['tGround','hideGround'],['tLabels','labels'],['tTrail'
 document.body.classList.toggle('labels', prefs.labels);
 
 // ---------- chiavi API ----------
+let hasFpKey = false;
 async function refreshKeyState() {
   const st = await window.api.keyStatus();
   $('keystate').textContent = st.adb ? t('keySaved') : t('keyNone');
@@ -566,6 +714,8 @@ async function refreshKeyState() {
   else $('osSecret').placeholder = t('osSecretPh');
   $('osState').textContent = st.opensky ? t('osSaved') : '';
   $('encState').textContent = st.encrypted ? t('encYes') : t('encNo');
+  $('fpState').textContent = st.fpdb ? t('keySaved') : t('fpNone');
+  hasFpKey = st.fpdb;
   hasAdbKey = st.adb;
 }
 let hasAdbKey = false;
@@ -621,7 +771,7 @@ function refreshAll() {
   renderLegend();
   sync();
   renderCredits();
-  if (selected) { refreshCard(); const p = planes.get(selected); if (p) { if (!infos.has(selected)) loadInfo(p); else refreshInfo(); } }
+  if (selected) { refreshCard(); renderPast(); const p = planes.get(selected); if (p) { if (!infos.has(selected)) loadInfo(p); else refreshInfo(); } }
   refreshKeyState();
   document.querySelectorAll('.langpick button').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
   if (typeof refreshAirportsLang === 'function') refreshAirportsLang();

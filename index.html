@@ -53,7 +53,7 @@
     <div id="legend"><span id="legT"></span><div class="g"></div><div class="l" id="legL"></div>
       <div class="cats" id="catlegend"></div>
     </div>
-    <div id="card" hidden><button id="close" data-i18n-title="close">✕</button><div id="live"></div><div id="info"></div></div>
+    <div id="card" hidden><button id="close" data-i18n-title="close">✕</button><div id="live"></div><div id="info"></div><div id="past"></div></div>
   </div>
 </div>
 
@@ -99,6 +99,10 @@
         <p data-i18n="adbIntro"></p>
         <div class="fld"><input id="key" type="password" data-i18n-ph="keyPh" autocomplete="off"><button class="btn" id="savekey" data-i18n="save"></button></div>
         <p id="keystate" style="margin-top:6px"></p>
+        <h4>Flight Plan Database</h4>
+        <p data-i18n-html="fpIntroHtml"></p>
+        <div class="fld"><input id="fpKey" type="password" data-i18n-ph="keyPh" autocomplete="off"><button class="btn" id="saveFp" data-i18n="save"></button></div>
+        <p id="fpState" style="margin-top:6px"></p>
         <p id="encState" class="note"></p>
       </div>
       <div class="pane" data-pane="airport" hidden>
@@ -115,7 +119,7 @@
       </div>
       <div class="pane" data-pane="credits" hidden>
         <h4 data-i18n="crFlight"></h4>
-        <ul><li data-i18n-html="crOpenskyHtml"></li><li data-i18n-html="crAdsbdbHtml"></li><li data-i18n-html="crAdbHtml"></li></ul>
+        <ul><li data-i18n-html="crOpenskyHtml"></li><li data-i18n-html="crAdsbdbHtml"></li><li data-i18n-html="crAdbHtml"></li><li data-i18n-html="crPlanHtml"></li></ul>
         <h4 data-i18n="crPhotos"></h4>
         <ul><li data-i18n-html="crPsHtml"></li><li data-i18n-html="crAdHtml"></li></ul>
         <h4 data-i18n="crMap"></h4>

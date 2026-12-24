@@ -42,7 +42,8 @@ const MSG = {
     badHex: 'Codice ICAO24 non valido', noAdbKey: 'Chiave AeroDataBox mancante: aggiungila nella scheda Chiavi API',
     badAirport: 'Codice aeroporto non valido', badKeyPlan: 'Chiave API non valida o piano non abilitato',
     airportNotFound: 'Aeroporto non trovato o non coperto da AeroDataBox', httpError: 'Errore HTTP {0}', needSecret: 'Inserisci anche il client secret',
-    noAirports: 'Dati degli aeroporti non disponibili', noTrack: 'Tracciato non disponibile per questo volo'
+    noAirports: 'Dati degli aeroporti non disponibili', noTrack: 'Tracciato non disponibile per questo volo',
+    histAuth: 'Per i voli precedenti serve un account OpenSky collegato (Impostazioni → Chiavi API)', planNoKey: 'Manca la chiave di Flight Plan Database', planBadKey: 'Chiave di Flight Plan Database non valida'
   },
   en: {
     osBadCreds: 'Invalid OpenSky client ID or secret', osHttp: 'OpenSky sign-in failed (HTTP {0})',
@@ -52,12 +53,13 @@ const MSG = {
     badHex: 'Invalid ICAO24 code', noAdbKey: 'AeroDataBox key missing: add it in the API keys tab',
     badAirport: 'Invalid airport code', badKeyPlan: 'Invalid API key or plan not enabled',
     airportNotFound: 'Airport not found or not covered by AeroDataBox', httpError: 'HTTP error {0}', needSecret: 'Enter the client secret too',
-    noAirports: 'Airport data not available', noTrack: 'No track available for this flight'
+    noAirports: 'Airport data not available', noTrack: 'No track available for this flight',
+    histAuth: 'Past flights need a linked OpenSky account (Settings → API keys)', planNoKey: 'Flight Plan Database key is missing', planBadKey: 'Invalid Flight Plan Database key'
   }
 };
 const M = (k, ...a) => (MSG[lang][k] || MSG.it[k] || k).replace(/\{(\d)\}/g, (_, i) => a[i]);
 
-const ALLOWED_HOSTS = ['planespotters.net', 'airport-data.com', 'rapidapi.com', 'opensky-network.org', 'openstreetmap.org', 'adsbdb.com', 'hexdb.io', 'aerodatabox.com', 'leafletjs.com', 'electronjs.org', 'ourairports.com', 's2maps.eu', 'eox.at', 'github.com', 'openflights.org'];
+const ALLOWED_HOSTS = ['planespotters.net', 'airport-data.com', 'rapidapi.com', 'opensky-network.org', 'openstreetmap.org', 'adsbdb.com', 'hexdb.io', 'aerodatabox.com', 'leafletjs.com', 'electronjs.org', 'ourairports.com', 's2maps.eu', 'eox.at', 'github.com', 'openflights.org', 'flightplandatabase.com'];
 function openSafe(url) {
   try {
     const u = new URL(url);
@@ -423,6 +425,7 @@ ipcMain.handle('key-status', () => ({
   adb: !!getSecret('adbKey'),
   opensky: !!(getSecret('osId') && getSecret('osSecret')),
   osId: getSecret('osId') || '',
+  fpdb: !!getSecret('fpdbKey'),
   encrypted: canEncrypt()
 }));
 ipcMain.handle('set-key', (_e, k) => {
@@ -459,16 +462,17 @@ ipcMain.handle('flight-track', async (_e, hex) => {
   return getTrack(hex);
 });
 // la stessa richiesta serve alla scia e alla verifica della tratta: una sola chiamata alla volta per aereo
-function getTrack(hex) {
-  const hit = trackCache.get(hex);
-  if (hit && Date.now() - hit.t < 2 * 60 * 1000) return hit.p;
-  const p = fetchTrack(hex);
-  trackCache.delete(hex); trackCache.set(hex, { t: Date.now(), p });
+function getTrack(hex, time = 0) {
+  const k = hex + ':' + time, ttl = time ? 60 * 60 * 1000 : 2 * 60 * 1000;   // un volo passato non cambia più
+  const hit = trackCache.get(k);
+  if (hit && Date.now() - hit.t < ttl) return hit.p;
+  const p = fetchTrack(hex, time);
+  trackCache.delete(k); trackCache.set(k, { t: Date.now(), p });
   if (trackCache.size > 100) trackCache.delete(trackCache.keys().next().value);
   return p;
 }
-async function fetchTrack(hex) {
-  const url = `https://opensky-network.org/api/tracks/all?icao24=${hex}&time=0`;
+async function fetchTrack(hex, time = 0) {
+  const url = `https://opensky-network.org/api/tracks/all?icao24=${hex}&time=${time}`;
   const go = (token) => net.fetch(url, token ? { headers: { Authorization: `Bearer ${token}` } } : {});
   let v;
   try {
@@ -488,6 +492,113 @@ async function fetchTrack(hex) {
   } catch { v = { error: M('noTrack') }; }
   return v;
 }
+
+// ---- voli precedenti: dello stesso aereo e con lo stesso callsign (anche altri aerei), da OpenSky ----
+// OpenSky registra i voli con circa un giorno di ritardo e le richieste hanno una finestra massima di 2 giorni.
+async function osGet(url) {
+  const go = (token) => net.fetch(url, token ? { headers: { Authorization: `Bearer ${token}` } } : {});
+  let token = await openSkyAuth();
+  let r = await go(token);
+  if (r.status === 401 && token) { osToken = null; token = await openSkyAuth(); r = await go(token); }
+  return r;
+}
+const histCache = new Map();
+ipcMain.handle('flight-history', async (_e, { hex, callsign, windows } = {}) => {
+  hex = String(hex || '').toLowerCase();
+  if (!/^[0-9a-f]{6}$/.test(hex)) return { error: M('badHex') };
+  const cs = String(callsign || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const n = Math.max(1, Math.min(6, parseInt(windows, 10) || 4));
+  const ck = `${hex}|${cs}|${n}`, hit = histCache.get(ck);
+  if (hit && Date.now() - hit.t < 10 * 60 * 1000) return hit.v;
+  const now = Math.floor(Date.now() / 1000), DAY = 86400;
+  const wins = Array.from({ length: n }, (_, i) => [now - (i + 1) * 2 * DAY, now - i * 2 * DAY]);
+  const clean = (f) => ({ hex: f.icao24, callsign: String(f.callsign || '').trim().toUpperCase(), first: f.firstSeen, last: f.lastSeen, from: f.estDepartureAirport || null, to: f.estArrivalAirport || null });
+  async function list(url) {
+    try {
+      const r = await osGet(url);
+      if (r.status === 404) return { rows: [] };                       // nessun volo nella finestra
+      if (r.status === 401 || r.status === 403) return { error: M('histAuth') };
+      if (r.status === 429) return { error: M('rateLimited') };
+      if (!r.ok) return { error: M('httpError', r.status) };
+      const j = await r.json();
+      return { rows: Array.isArray(j) ? j.map(clean).filter(f => f.hex && f.first && f.last) : [] };
+    } catch { return { error: M('osUnreachable') }; }
+  }
+  let error = null;
+  const rows = [];
+  for (const [b, e] of wins) {                                          // una finestra alla volta: ogni richiesta consuma crediti
+    const r = await list(`https://opensky-network.org/api/flights/aircraft?icao24=${hex}&begin=${b}&end=${e}`);
+    if (r.error) { error = r.error; break; }
+    rows.push(...r.rows);
+  }
+  // stesso callsign operato da altri aerei: si cerca tra le partenze dell'aeroporto di origine abituale
+  let origin = null;
+  if (!error && cs) {
+    const count = {};
+    for (const f of rows) if (f.callsign === cs && f.from) count[f.from] = (count[f.from] || 0) + 1;
+    origin = Object.keys(count).sort((a, b) => count[b] - count[a])[0] || null;
+    if (origin) for (const [b, e] of wins) {
+      const r = await list(`https://opensky-network.org/api/flights/departure?airport=${origin}&begin=${b}&end=${e}`);
+      if (r.error) { error = r.error; break; }
+      rows.push(...r.rows.filter(f => f.callsign === cs));
+    }
+  }
+  const seen = new Set(), flights = [];
+  for (const f of rows.sort((a, b) => b.first - a.first)) {
+    const k = f.hex + '|' + f.first;
+    if (seen.has(k)) continue;
+    seen.add(k); flights.push({ ...f, same: !!cs && f.callsign === cs });
+  }
+  const v = flights.length || !error ? { flights: flights.slice(0, 40), origin, error } : { error };
+  if (!error) { histCache.delete(ck); histCache.set(ck, { t: Date.now(), v }); if (histCache.size > 50) histCache.delete(histCache.keys().next().value); }
+  return v;
+});
+// traccia reale di un volo passato: si chiede a OpenSky un istante a metà del volo
+ipcMain.handle('flight-track-at', async (_e, { hex, first, last } = {}) => {
+  hex = String(hex || '').toLowerCase();
+  if (!/^[0-9a-f]{6}$/.test(hex)) return { error: M('badHex') };
+  const f = Number(first), l = Number(last);
+  if (!(f > 0 && l >= f)) return { error: M('noTrack') };
+  return getTrack(hex, Math.floor((f + l) / 2));
+});
+
+// ---- rotta pianificata con waypoint, SID e STAR (Flight Plan Database, piani della community per il simulatore) ----
+const planCache = new Map();
+ipcMain.handle('set-fpdb-key', (_e, k) => {
+  const c = readCfg();
+  setSecret(c, 'fpdbKey', k);
+  writeCfg(c); planCache.clear();
+  return !!c.fpdbKey;
+});
+ipcMain.handle('planned-route', async (_e, { from, to, nums } = {}) => {
+  const key = getSecret('fpdbKey');
+  if (!key) return { error: M('planNoKey') };
+  const f = String(from || '').toUpperCase(), d = String(to || '').toUpperCase();
+  if (!/^[A-Z0-9]{3,4}$/.test(f) || !/^[A-Z0-9]{3,4}$/.test(d)) return { plans: [] };
+  const want = (Array.isArray(nums) ? nums : []).map(x => String(x).toUpperCase().replace(/[^A-Z0-9]/g, '')).filter(Boolean);
+  const ck = f + d + '|' + want.join(','), hit = planCache.get(ck);
+  if (hit && Date.now() - hit.t < 60 * 60 * 1000) return hit.v;
+  try {
+    const r = await net.fetch(`https://api.flightplandatabase.com/search/plans?fromICAO=${f}&toICAO=${d}&limit=10&includeRoute=true`,
+      { headers: { Authorization: 'Basic ' + Buffer.from(key + ':').toString('base64') } });
+    if (r.status === 401 || r.status === 403) return { error: M('planBadKey') };
+    if (r.status === 429) return { error: M('rateLimited') };
+    if (!r.ok) return { error: M('httpError', r.status) };
+    const j = await r.json();
+    const plans = (Array.isArray(j) ? j : []).map(p => ({
+      id: p.id, flightNumber: String(p.flightNumber || '').toUpperCase().replace(/[^A-Z0-9]/g, ''),
+      likes: p.likes || 0, distance: p.distance || null, maxAltitude: p.maxAltitude || null,
+      nodes: (p.route?.nodes || []).filter(n => Number.isFinite(n.lat) && Number.isFinite(n.lon))
+        .map(n => ({ ident: String(n.ident || ''), type: n.type || '', lat: n.lat, lon: n.lon, alt: Number.isFinite(n.alt) ? n.alt : null, via: n.via ? { ident: String(n.via.ident || ''), type: n.via.type || '' } : null }))
+    })).filter(p => p.nodes.length > 1);
+    const same = (p) => p.flightNumber && want.includes(p.flightNumber);
+    plans.sort((a, b) => (same(b) - same(a)) || (b.likes - a.likes));       // prima lo stesso numero di volo, poi i più apprezzati
+    const v = { plans: plans.slice(0, 5).map(p => ({ ...p, same: !!same(p) })) };
+    planCache.set(ck, { t: Date.now(), v });
+    if (planCache.size > 50) planCache.delete(planCache.keys().next().value);
+    return v;
+  } catch { return { error: M('osUnreachable') }; }
+});
 
 // ---- aeroporti (OurAirports, pubblico dominio), letti dal file incluso nell'app solo quando servono ----
 let airportsData = null;

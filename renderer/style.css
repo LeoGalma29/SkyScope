@@ -163,3 +163,16 @@ body.lm-logo .pl .lb { top:8px; left:28px; }
 .it .al { flex:none; display:inline-flex; }
 .cs .al { margin-right:8px; vertical-align:middle; }
 .cs .al .alimg { max-width:86px; }
+
+/* ---- voli precedenti e rotta pianificata ---- */
+#past:empty { display:none; }
+.hist { max-height:220px; overflow:auto; border:1px solid var(--line); border-radius:9px; margin-top:8px; }
+.hrow { display:flex; gap:10px; align-items:center; padding:7px 10px; border-bottom:1px solid rgba(31,45,74,.5); font-size:12.5px; cursor:pointer; }
+.hrow:last-child { border-bottom:none; } .hrow:hover { background:var(--panel2); } .hrow.on { background:#18264a; }
+.hrow .tm { width:96px; flex:none; color:var(--mut); font-size:11.5px; }
+.hrow .wh { flex:1; min-width:0; } .hrow .cy { display:block; color:var(--mut); font-size:11.5px; }
+.rt { margin-top:8px; font-size:12.5px; line-height:1.75; }
+.rt .vt { display:inline-block; font-size:10.5px; padding:1px 7px; border-radius:99px; background:#18264a; color:var(--text); margin-right:6px; }
+.rt .vt.sid { color:#56d1ff; } .rt .vt.star { color:#f0b36f; } .rt .vt.awy { color:var(--acc); }
+.rt .wp { color:var(--mut); }
+#past select { margin-top:8px; font-size:12px; }

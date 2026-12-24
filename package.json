@@ -1,6 +1,6 @@
 {
   "name": "skyscope",
-  "version": "1.1.0",
+  "version": "2.2.0",
   "description": "SkyScope - live flight tracker for Windows (OpenSky ADS-B data)",
   "author": "SkyScope contributors",
   "license": "MIT",

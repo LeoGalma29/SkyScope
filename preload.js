@@ -10,5 +10,9 @@ contextBridge.exposeInMainWorld('api', {
   airportBoard: (args) => ipcRenderer.invoke('airport-board', args),
   airports: () => ipcRenderer.invoke('airports'),
   setLang: (l) => ipcRenderer.invoke('set-lang', l),
-  flightTrack: (hex) => ipcRenderer.invoke('flight-track', hex)
+  flightTrack: (hex) => ipcRenderer.invoke('flight-track', hex),
+  flightHistory: (a) => ipcRenderer.invoke('flight-history', a),
+  flightTrackAt: (a) => ipcRenderer.invoke('flight-track-at', a),
+  plannedRoute: (a) => ipcRenderer.invoke('planned-route', a),
+  setFpdbKey: (k) => ipcRenderer.invoke('set-fpdb-key', k)
 });
