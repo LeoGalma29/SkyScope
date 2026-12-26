@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('api', {
   nearby: (a) => ipcRenderer.invoke('nearby', a),
   lookup: (token) => ipcRenderer.invoke('lookup', token),
   screenshot: (rect) => ipcRenderer.invoke('screenshot', rect),
+  oneAircraft: (hex) => ipcRenderer.invoke('one-aircraft', hex),
   wxRadar: () => ipcRenderer.invoke('wx-radar'),
   wxWind: (pts, level) => ipcRenderer.invoke('wx-wind', { pts, level }),
   wxMetar: (code) => ipcRenderer.invoke('wx-metar', code),
