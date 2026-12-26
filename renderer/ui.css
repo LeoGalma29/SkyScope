@@ -1,0 +1,28 @@
+/* SkyScope 3.0 - nuovo aspetto */
+:root { --bg:#08111f; --panel:#0f1b30; --panel2:#152440; --line:#253759; --mut:#93a6c8; --num:"Bahnschrift","Segoe UI",sans-serif; }
+#app { grid-template-columns:320px 1fr; }
+h1, .cs, .route .ap, .chip b, .tile b, #cd { font-family:var(--num); }
+input[type=text], input[type=password], select { border-radius:10px; }
+:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+.chip { border:0; border-radius:12px; padding:9px 12px; } .chip b { font-size:24px; color:var(--acc); }
+.it { margin:2px 8px; padding:9px 10px; border:0; border-radius:10px; } .it.on { background:var(--panel2); box-shadow:inset 3px 0 var(--acc); }
+.tile { border:0; border-radius:12px; }
+#card, #hud, #legend { border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.35); }
+#card { top:66px; max-height:calc(100% - 82px); transition:right .25s ease; }
+
+.drw-btn { position:absolute; top:14px; right:14px; z-index:1001; display:flex; align-items:center; gap:8px; padding:10px 15px; font:600 13px "Segoe UI",sans-serif; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:12px; cursor:pointer; box-shadow:0 8px 24px rgba(0,0,0,.35); }
+.drw-btn:hover { border-color:var(--acc); }
+.drw { position:absolute; top:0; right:0; bottom:0; width:312px; z-index:1002; display:flex; flex-direction:column; background:var(--panel); border-left:1px solid var(--line); box-shadow:-14px 0 34px rgba(0,0,0,.35); transform:translateX(105%); visibility:hidden; transition:transform .25s ease, visibility .25s; }
+body.drawer .drw { transform:none; visibility:visible; }
+body.drawer #card { right:326px; }
+body.drawer .leaflet-right { right:312px; }
+.drw header { display:flex; justify-content:space-between; align-items:center; padding:14px 16px; font-size:15px; }
+.drw-body { overflow:auto; padding:0 16px 16px; overscroll-behavior:contain; }
+.drw-sec { padding:14px 0; border-top:1px solid var(--line); }
+.drw h4 { margin:0 0 10px; font-size:13px; }
+.drw .grid2 { display:flex; flex-direction:column; gap:2px; margin:0; }
+.drw label.tg { flex-direction:row-reverse; justify-content:space-between; font-size:13px; color:var(--text); padding:8px 0; }
+.drw label.tg input { appearance:none; flex:none; width:36px; height:20px; margin:0; border-radius:99px; background:radial-gradient(circle at 10px 50%,#fff 7px,transparent 7.5px) var(--line); cursor:pointer; }
+.drw label.tg input:checked { background:radial-gradient(circle at 26px 50%,#fff 7px,transparent 7.5px) #16a878; }
+#wxLv { margin-top:4px; }
+@media (prefers-reduced-motion:reduce) { .drw, #card { transition:none; } }

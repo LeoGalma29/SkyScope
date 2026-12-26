@@ -137,6 +137,7 @@ async function openSkyAuth() {
 // ---- posizioni live (OpenSky) ----
 const num = (v, a, b) => { const n = Number(v); return Number.isFinite(n) ? Math.max(a, Math.min(b, n)).toFixed(3) : null; };
 ipcMain.handle('fetch-states', async (_e, bbox) => {
+  if (source.type !== 'opensky') return altStates(bbox);
   const lamin = num(bbox?.lamin, -90, 90), lamax = num(bbox?.lamax, -90, 90), lomin = num(bbox?.lomin, -180, 180), lomax = num(bbox?.lomax, -180, 180);
   if ([lamin, lamax, lomin, lomax].includes(null)) return { error: M('badArea') };
   const url = `https://opensky-network.org/api/states/all?lamin=${lamin}&lomin=${lomin}&lamax=${lamax}&lomax=${lomax}&extended=1`;
@@ -611,6 +612,7 @@ async function loadAirports() {
 }
 ipcMain.handle('airports', async () => (await loadAirports()) || { error: M('noAirports') });
 
+app.setAppUserModelId('it.skyscope.app'); // notifiche di Windows
 app.whenReady().then(() => {
   migrateSecrets();
   session.defaultSession.webRequest.onBeforeSendHeaders(
@@ -624,3 +626,104 @@ app.whenReady().then(() => {
   createWindow();
 });
 app.on('window-all-closed', () => app.quit());
+
+// ---- meteo (3.0) ----
+const wxCache = new Map();
+async function wxGet(url, minutes) {
+  const c = wxCache.get(url);
+  if (c && Date.now() - c.at < minutes * 60000) return c.v;
+  const v = await getJson(url, { 'User-Agent': 'SkyScope/3.0' });
+  if (wxCache.size > 300) wxCache.clear();
+  wxCache.set(url, { at: Date.now() - (v ? 0 : (minutes - 1) * 60000), v });
+  return v;
+}
+ipcMain.handle('wx-radar', async () => {
+  const j = await wxGet('https://api.rainviewer.com/public/weather-maps.json', 5);
+  const f = j?.radar?.past?.at(-1);
+  return f ? { time: f.time, url: `${j.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png` } : null;
+});
+ipcMain.handle('wx-wind', async (_e, { pts, level }) => {
+  if (![850, 700, 500, 400, 300, 250, 200].includes(level) || !Array.isArray(pts) || !pts.length || pts.length > 24) return null;
+  const list = i => pts.map(p => (i ? ((p[1] + 540) % 360) - 180 : p[0]).toFixed(1)).join(',');
+  const vars = ['wind_speed', 'wind_direction', 'temperature'].map(v => `${v}_${level}hPa`);
+  const j = await wxGet(`https://api.open-meteo.com/v1/forecast?latitude=${list(0)}&longitude=${list(1)}&current=${vars}&wind_speed_unit=ms`, 30);
+  return j && [].concat(j).map(x => x.current ? { spd: x.current[vars[0]], dir: x.current[vars[1]], temp: x.current[vars[2]] } : null);
+});
+ipcMain.handle('wx-metar', async (_e, code) => {
+  if (!/^[A-Z]{4}$/.test(code)) return null;
+  const m = (await wxGet(`https://aviationweather.gov/api/data/metar?ids=${code}&format=json&taf=true`, 10))?.[0];
+  return m ? { cat: m.fltCat, metar: m.rawOb, taf: m.rawTaf } : null;
+});
+ipcMain.handle('wx-sigmet', async () => {
+  const all = await Promise.all(['isigmet', 'airsigmet'].map(n => wxGet(`https://aviationweather.gov/api/data/${n}?format=json`, 10)));
+  return all.flatMap(a => a || []).map(s => ({ hazard: s.hazard || '', raw: s.rawSigmet || s.rawAirSigmet || '',
+    pts: (s.coords || []).filter(c => Number.isFinite(+c.lat) && Number.isFinite(+c.lon)).map(c => [+c.lat, +c.lon]) })).filter(s => s.pts.length > 2);
+});
+
+// ---- fonti alternative (formato readsb / ADS-B Exchange v2) ----
+const HOSTS = { adsblol: 'https://api.adsb.lol/v2', airplanes: 'https://api.airplanes.live/v2' };
+let source = { type: 'opensky', url: '' };
+ipcMain.handle('set-source', (_e, s) => {
+  const ok = s && (s.type in HOSTS || (s.type === 'local' && /^https?:\/\/[^\s?#]+\/aircraft\.json$/i.test(s.url)));
+  source = ok ? { type: s.type, url: String(s.url || '') } : { type: 'opensky', url: '' };
+  return source.type;
+});
+let queue = Promise.resolve();   // al massimo una richiesta al secondo ai servizi comunitari
+function community(path) {
+  const host = HOSTS[source.type] || HOSTS.adsblol;
+  const res = queue.then(() => getJson(host + path, { 'User-Agent': 'SkyScope/3.0' }));
+  queue = res.then(() => new Promise(r => setTimeout(r, 1100)));
+  return res;
+}
+const plain = a => ({ hex: a.hex, cs: String(a.flight || '').trim(), reg: a.r || '', type: a.t || '', lat: a.lat, lon: a.lon,
+  gnd: a.alt_baro === 'ground', alt: typeof a.alt_baro === 'number' ? a.alt_baro * 0.3048 : null, track: a.track ?? null, squawk: a.squawk || '' });
+async function around(lat, lon, radiusKm) {
+  const j = source.type === 'local' ? await getJson(source.url)
+    : await community(`/point/${lat.toFixed(3)}/${lon.toFixed(3)}/${Math.min(250, Math.ceil(radiusKm / 1.852))}`);
+  const list = j?.ac || j?.aircraft;
+  return list ? list.filter(a => Number.isFinite(a.lat) && Number.isFinite(a.lon)) : null;
+}
+async function altStates(b) {
+  const lat = (b.lamin + b.lamax) / 2, lon = (b.lomin + b.lomax) / 2;
+  const list = await around(lat, lon, km({ lat, lon }, { lat: b.lamax, lon: b.lomax }));
+  if (!list) return { error: 'ADS-B: ' + source.type };
+  const now = Math.floor(Date.now() / 1000), ms = v => typeof v === 'number' ? v : null;
+  const cat = { A1: 2, A2: 3, A3: 4, A4: 5, A5: 6, A6: 7, A7: 8, B1: 9, B2: 10, B4: 12, B6: 14 };
+  return { authed: true, authError: null, remaining: null, time: now, states: list
+    .filter(a => a.lat >= b.lamin && a.lat <= b.lamax && a.lon >= b.lomin && a.lon <= b.lomax)
+    .map(a => { const p = plain(a), seen = now - Math.round(a.seen_pos || 0);
+      return [p.hex, p.cs, '', seen, seen, p.lon, p.lat, p.alt, p.gnd, ms(a.gs) == null ? null : a.gs * 0.514444, p.track,
+        ms(a.baro_rate) == null ? null : a.baro_rate * 0.00508, null, ms(a.alt_geom) == null ? null : a.alt_geom * 0.3048, p.squawk || null, false, 0, cat[a.category] || 0]; }) };
+}
+ipcMain.handle('nearby', async (_e, { lat, lon, radius } = {}) =>
+  Number.isFinite(lat) && Number.isFinite(lon) ? (await around(lat, lon, radius))?.map(plain) ?? null : null);
+ipcMain.handle('lookup', async (_e, token) => {
+  if (!/^[A-Z0-9-]{4,8}$/.test(token)) return [];
+  const kind = /^[A-Z]{3}\d/.test(token) ? 'callsign' : 'reg';
+  return (await community(`/${kind}/${token}`))?.ac?.map(plain) || [];
+});
+
+// ---- foto della mappa ----
+ipcMain.handle('screenshot', async (e, rect) => {
+  const { dialog } = require('electron');
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const img = await win.webContents.capturePage(rect);
+  const r = await dialog.showSaveDialog(win, { defaultPath: 'skyscope.png', filters: [{ name: 'PNG', extensions: ['png'] }] });
+  if (!r.canceled) await fs.promises.writeFile(r.filePath, img.toPNG());
+});
+
+// ---- aggiornamenti automatici ----
+app.whenReady().then(() => {
+  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return; // né in sviluppo né portable
+  const { dialog } = require('electron');
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.on('error', err => console.warn('Aggiornamento:', err.message));
+  autoUpdater.on('update-downloaded', async info => {
+    const r = await dialog.showMessageBox({
+      message: `SkyScope ${info.version} è pronto`,
+      buttons: ['Riavvia e aggiorna', 'Più tardi']
+    });
+    if (r.response === 0) autoUpdater.quitAndInstall();
+  });
+  autoUpdater.checkForUpdates().catch(() => {});
+});

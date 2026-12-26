@@ -1,5 +1,13 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
+  setSource: (s) => ipcRenderer.invoke('set-source', s),
+  nearby: (a) => ipcRenderer.invoke('nearby', a),
+  lookup: (token) => ipcRenderer.invoke('lookup', token),
+  screenshot: (rect) => ipcRenderer.invoke('screenshot', rect),
+  wxRadar: () => ipcRenderer.invoke('wx-radar'),
+  wxWind: (pts, level) => ipcRenderer.invoke('wx-wind', { pts, level }),
+  wxMetar: (code) => ipcRenderer.invoke('wx-metar', code),
+  wxSigmet: () => ipcRenderer.invoke('wx-sigmet'),
   fetchStates: (bbox) => ipcRenderer.invoke('fetch-states', bbox),
   flightInfo: (hex, callsign, lat, lon, ground, heading) => ipcRenderer.invoke('flight-info', { hex, callsign, lat, lon, ground, heading }),
   keyStatus: () => ipcRenderer.invoke('key-status'),
