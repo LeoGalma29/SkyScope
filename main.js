@@ -712,18 +712,10 @@ ipcMain.handle('screenshot', async (e, rect) => {
   if (!r.canceled) await fs.promises.writeFile(r.filePath, img.toPNG());
 });
 
-// ---- aggiornamenti automatici ----
-app.whenReady().then(() => {
-  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return; // né in sviluppo né portable
-  const { dialog } = require('electron');
-  const { autoUpdater } = require('electron-updater');
-  autoUpdater.on('error', err => console.warn('Aggiornamento:', err.message));
-  autoUpdater.on('update-downloaded', async info => {
-    const r = await dialog.showMessageBox({
-      message: `SkyScope ${info.version} è pronto`,
-      buttons: ['Riavvia e aggiorna', 'Più tardi']
-    });
-    if (r.response === 0) autoUpdater.quitAndInstall();
-  });
-  autoUpdater.checkForUpdates().catch(() => {});
+// ---- un solo aereo per codice hex (volo seguito fuori dall'area) ----
+ipcMain.handle('one-aircraft', async (_e, hex) => {
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return null;
+  const j = source.type === 'local' ? await getJson(source.url) : await community(`/hex/${hex}`);
+  const a = (j?.ac || j?.aircraft)?.find(x => x.hex === hex && Number.isFinite(x.lat));
+  return a ? { ...plain(a), speed: typeof a.gs === 'number' ? a.gs * 0.514444 : null, age: a.seen_pos || 0 } : null;
 });
