@@ -2,9 +2,10 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src https://tiles.openfreemap.org https://tiles.maps.eox.at https://s3.amazonaws.com; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>SkyScope</title>
 <link rel="stylesheet" href="node_modules/leaflet/dist/leaflet.css">
+<link rel="stylesheet" href="node_modules/maplibre-gl/dist/maplibre-gl.css">
 <link rel="stylesheet" href="renderer/style.css">
 <link rel="stylesheet" href="renderer/scrollbar.css">
 <link rel="stylesheet" href="renderer/airlines.css">
@@ -154,6 +155,7 @@
 </div>
 
 <script src="node_modules/leaflet/dist/leaflet.js"></script>
+<script src="node_modules/maplibre-gl/dist/maplibre-gl.js"></script>
 <script src="renderer/i18n.js"></script>
 <script src="renderer/airlines-data.js"></script>
 <script src="renderer/airlines.js"></script>
@@ -163,5 +165,6 @@
 <script src="renderer/panel.js"></script>
 <script src="renderer/follow.js"></script>
 <script src="renderer/tools.js"></script>
+<script src="renderer/view3d.js"></script>
 </body>
 </html>

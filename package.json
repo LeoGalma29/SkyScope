@@ -1,6 +1,6 @@
 {
   "name": "skyscope",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "SkyScope - live flight tracker for Windows (OpenSky ADS-B data)",
   "author": "SkyScope contributors",
   "license": "MIT",
@@ -12,8 +12,9 @@
     "build": "electron-builder --win portable"
   },
   "dependencies": {
-    "electron-updater": "^6.8.11",
-    "leaflet": "^1.9.4"
+    "electron-updater": "^6.0.0",
+    "leaflet": "^1.9.4",
+    "maplibre-gl": "^4.7.1"
   },
   "devDependencies": {
     "electron": "^33.0.0",
@@ -29,8 +30,8 @@
       "renderer/**",
       "assets/**",
       "data/airports.json",
-      "node_modules/leaflet/dist/**"
-      "publish": [{ "provider": "github", "owner": "LeoGalma29", "repo": "SkyScope" }],
+      "node_modules/leaflet/dist/**",
+      "node_modules/maplibre-gl/dist/**"
     ],
     "directories": {
       "output": "dist",
@@ -52,6 +53,13 @@
     },
     "portable": {
       "artifactName": "${productName}-Portable-${version}.${ext}"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "LeoGalma29",
+        "repo": "SkyScope"
+      }
+    ]
   }
 }
