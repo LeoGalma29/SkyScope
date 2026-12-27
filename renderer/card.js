@@ -127,6 +127,7 @@ function timeRow(label, l) {
 // spiega da dove viene la tratta e quanto è affidabile
 function routeNote(r) {
   if (!r) return '';
+  if (r.arrived) return LANG === 'it' ? 'Arrivo ricavato dal tracciato reale del volo.' : 'Arrival taken from the actual flight path.';
   if (r.fromTrack) return t(r.dbWrong ? 'routeTrackDbWrong' : 'routeTrackOnly');
   if (r.checked) return t('routeChecked', { db:r.db });
   return t('routeDb', { db:r.db || 'adsbdb' });

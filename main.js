@@ -296,8 +296,36 @@ async function takeoffAirport(trk) {
   return apRec(best);
 }
 
-async function resolveRoute(pos, dbRoute, hexdbText, trk) {
+// aeroporto di arrivo: aereo a terra, o basso, in discesa e allineato verso un aeroporto
+async function arrivalAirport(pos, trk) {
+  const path = trk?.path, last = path?.at(-1);
+  if (!pos || !last || Date.now() / 1000 - last[0] > 10 * 60) return null;
+  if (!path.some(p => !p[4] && p[3] > 1000)) return null;              // deve aver volato
+  const before = path.findLast(p => p[0] <= last[0] - 90);
+  const descending = before && last[3] != null && before[3] != null && before[3] - last[3] > 150;
+  if (!pos.ground && !descending) return null;
+  const idx = await airportIndex(); if (!idx) return null;
+  let best = null, bestScore = Infinity;
+  for (const a of idx.main) {
+    if (a[2] > 1 || Math.abs(a[0] - pos.lat) > 0.3 || Math.abs(a[1] - pos.lon) > 0.45) continue;
+    const ap = { lat: a[0], lon: a[1] }, d = km(pos, ap);
+    if (pos.ground) { if (d > 6) continue; }
+    else if (d > 30 || (last[3] || 0) - (a[10] || 0) * 0.3048 > 900
+      || (d > 5 && (pos.heading == null || angDiff(pos.heading, bearing(pos, ap)) > 25))) continue;
+    const score = d - (a[2] === 0 ? 3 : 0) - (a[9] ? 1 : 0);
+    if (score < bestScore) { best = a; bestScore = score; }
+  }
+  return apRec(best);
+}
+
+async function resolveRoute(pos, dbRoute, hexdbText, trk, sched) {
   const cands = [];
+  // l'orario di AeroDataBox riguarda il volo di oggi: vale più dei database fissi
+  if (sched?.dep?.icao && sched?.arr?.icao) {
+    const ix = await airportIndex();
+    const o = apRec(ix?.byIcao.get(sched.dep.icao)), d = apRec(ix?.byIcao.get(sched.arr.icao));
+    if (o && d) cands.push({ origin: o, dest: d, db: 'AeroDataBox', airline: sched.airline, live: true });
+  }
   if (dbRoute) { const o = apDb(dbRoute.origin), d = apDb(dbRoute.destination); if (o && d) cands.push({ origin: o, dest: d, db: 'adsbdb', airline: dbRoute.airline?.name }); }
   if (hexdbText && /^[A-Z0-9]{3,4}(-[A-Z0-9]{3,4})+$/.test(hexdbText)) {
     const idx = await airportIndex();
@@ -307,28 +335,35 @@ async function resolveRoute(pos, dbRoute, hexdbText, trk) {
   const takeoff = await takeoffAirport(trk);
   const first = trk?.path?.[0] ? { lat: trk.path[0][1], lon: trk.path[0][2] } : null;
   const air = pos && !pos.ground;
+  const arrival = await arrivalAirport(pos, trk);
+  const unverified = new Set();
   let best = null, bestScore = Infinity;
   for (const c of cands) {
     if (sameAp(c.origin, c.dest)) continue;
+    if (arrival && !sameAp(c.dest, arrival)) continue;          // sta atterrando altrove
     let score = 0;
     if (takeoff) {
       if (!sameAp(c.origin, takeoff)) continue;                 // non è partito da lì: tratta di un altro volo
-    } else if (!onTheWay(pos, c.origin, c.dest)) continue;
-    if (air) {
+    } else if (!c.live && !arrival && !onTheWay(pos, c.origin, c.dest)) continue;
+    if (air && !arrival) {
       const toDest = km(pos, c.dest);
       if (pos.heading != null && toDest > 60) {
         const diff = angDiff(pos.heading, bearing(pos, c.dest));
         // appena decollato può ancora girare: il controllo si fa stretto solo lontano dalla partenza
-        const limit = takeoff && km(pos, c.origin) < 150 ? 120 : 75;
+        const limit = takeoff && km(pos, c.origin) < 150 ? 120 : takeoff || c.live ? 75 : 55;
         if (diff > limit) continue;
         score += diff;
       }
       // dal primo punto noto l'aereo si deve essere avvicinato alla destinazione
       if (first && km(first, pos) > 50 && km(first, c.dest) < toDest) continue;
     }
+    if (c.live) { best = c; break; }
+    if (!takeoff) unverified.add(c.dest.icao);
     if (score < bestScore) { best = c; bestScore = score; }
   }
+  if (unverified.size > 1) best = null;                        // i database non concordano: meglio non indovinare
   if (best) return { route: { airline: best.airline, origin: best.origin, dest: best.dest, db: best.db, checked: !!takeoff }, routeRejected: false };
+  if (arrival && !(takeoff && sameAp(takeoff, arrival))) return { route: { origin: takeoff, dest: arrival, arrived: true }, routeRejected: false };
   if (takeoff) return { route: { origin: takeoff, dest: null, fromTrack: true, dbWrong: cands.length > 0 }, routeRejected: false };
   return { route: null, routeRejected: cands.length > 0 };
 }
@@ -341,7 +376,8 @@ ipcMain.handle('flight-info', async (_e, { hex, callsign, lat, lon, ground, head
   hex = String(hex || '').toLowerCase();
   if (!/^[0-9a-f]{6}$/.test(hex)) return { error: M('badHex'), photos: [] };
   const pos = (typeof lat === 'number' && typeof lon === 'number') ? { lat, lon, ground: !!ground, heading: Number.isFinite(heading) ? heading : null } : null;
-  const hit = cache.get(hex);
+  const cacheKey = `${hex}|${String(callsign || '').trim()}|${!!ground}`;
+  const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.t < 5 * 60 * 1000) return hit.v;
   const cs = String(callsign || '').trim().replace(/[^A-Za-z0-9]/g, '');
   const key = getSecret('adbKey');
@@ -365,18 +401,26 @@ ipcMain.handle('flight-info', async (_e, { hex, callsign, lat, lon, ground, head
     if (u && !photos.some(x => x.src === u)) photos.push({ src: u, link: absUrl(link, 'https://www.airport-data.com/') , by: by || null, source });
   };
   const addPS = (j) => (j?.photos || []).forEach(p => add(p.thumbnail_large?.src || p.thumbnail?.src, p.link, p.photographer, 'Planespotters.net'));
+  // airport-data: dalla miniatura si passa al file originale, se esiste
+  const full = async (u) => {
+    const big = String(u || '').replace('/thumbnails/', '/');
+    if (big === u) return u;
+    try { const r = await net.fetch(big, { method: 'HEAD', signal: AbortSignal.timeout(4000) }); return r.ok ? big : u; }
+    catch { return u; }
+  };
+  for (const d of ad?.data || []) add(await full(d.image), d.link, d.photographer, 'airport-data.com');
   addPS(ps);
   if (!photos.length && reg) addPS(await getJson(`https://api.planespotters.net/pub/photos/reg/${encodeURIComponent(reg)}`));
-  (ad?.data || []).forEach(d => add(d.image, d.link, d.photographer, 'airport-data.com'));
   if (a?.url_photo || a?.url_photo_thumbnail) {
-    add(a.url_photo || a.url_photo_thumbnail, reg ? `https://www.airport-data.com/aircraft/${encodeURIComponent(reg)}.html` : null, null, 'airport-data.com');
+    add(await full(a.url_photo || a.url_photo_thumbnail), reg ? `https://www.airport-data.com/aircraft/${encodeURIComponent(reg)}.html` : null, null, 'airport-data.com');
   }
 
-  const { route, routeRejected } = await resolveRoute(pos, rt?.response?.flightroute, hx, trk);
+  const { route, routeRejected } = await resolveRoute(pos, rt?.response?.flightroute, hx, trk, sched);
   const regs = [a?.registration, meta?.registration].filter(Boolean);
   const regAlt = regs.length === 2 && regs[0].toUpperCase() !== regs[1].toUpperCase() ? regs[1] : null;
   const v = {
-    photos: photos.slice(0, 6),
+    // le immagini originali per prime, le miniature dopo
+    photos: photos.sort((x, y) => /thumb|planespotters|plnspttrs/.test(x.src) - /thumb|planespotters|plnspttrs/.test(y.src)).slice(0, 6),
     aircraft: a ? { type: a.type, icaoType: a.icao_type, maker: a.manufacturer, reg: a.registration, regAlt, owner: a.registered_owner }
       : (meta ? { type: meta.model, maker: meta.manufacturerName, reg: meta.registration, owner: meta.operator || meta.owner } : null),
     age: meta ? { built: meta.built || null, firstFlight: meta.firstFlightDate || null } : null,
@@ -384,8 +428,8 @@ ipcMain.handle('flight-info', async (_e, { hex, callsign, lat, lon, ground, head
     schedule: sched,
     hasKey: !!key
   };
-  cache.delete(hex);
-  cache.set(hex, { t: Date.now(), v });
+  cache.delete(cacheKey);
+  cache.set(cacheKey, { t: Date.now(), v });
   if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value); // scarta la voce più vecchia
   return v;
 });
