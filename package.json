@@ -1,8 +1,8 @@
 {
-  "name": "skyscope",
+  "name": "squawk",
   "version": "3.2.0",
-  "description": "SkyScope - live flight tracker for Windows (OpenSky ADS-B data)",
-  "author": "SkyScope contributors",
+  "description": "Squawk - live flight tracker for Windows (OpenSky ADS-B data)",
+  "author": "Squawk contributors",
   "license": "MIT",
   "private": true,
   "main": "main.js",
@@ -22,7 +22,7 @@
   },
   "build": {
     "appId": "it.skyscope.app",
-    "productName": "SkyScope",
+    "productName": "Squawk",
     "files": [
       "main.js",
       "preload.js",
@@ -58,7 +58,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "SkyScope",
+      "shortcutName": "Squawk",
       "artifactName": "${productName}-Setup-${version}.${ext}"
     },
     "portable": {
@@ -68,7 +68,7 @@
       {
         "provider": "github",
         "owner": "LeoGalma29",
-        "repo": "SkyScope"
+        "repo": "Squawk"
       }
     ]
   }

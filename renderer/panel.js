@@ -1,4 +1,4 @@
-// SkyScope - pannello laterale "Mappa e meteo": sposta i controlli esistenti, che restano collegati
+// Squawk - pannello laterale "Mappa e meteo": sposta i controlli esistenti, che restano collegati
 (() => {
   const el = (tag, cls, html = '') => { const n = document.createElement(tag); n.className = cls; n.innerHTML = html; return n; };
   const btn = el('button', 'drw-btn', '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5zM3 13l9 5 9-5"/></svg><span></span>');

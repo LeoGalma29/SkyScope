@@ -1,4 +1,4 @@
-// SkyScope - logica dell'interfaccia (mappa, aerei, scheda volo, impostazioni)
+// Squawk - logica dell'interfaccia (mappa, aerei, scheda volo, impostazioni)
 const $ = id => document.getElementById(id);
 const store = {
   get:(k,d)=>{ try { const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); } catch { return d; } },

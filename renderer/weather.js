@@ -1,4 +1,4 @@
-// SkyScope 3.0 - meteo: radar pioggia, venti in quota, METAR/TAF, SIGMET
+// Squawk 3.0 - meteo: radar pioggia, venti in quota, METAR/TAF, SIGMET
 (() => {
   const tx = (it, en) => LANG === 'it' ? it : en;
   const LV = { 10000:700, 24000:400, 34000:250 };

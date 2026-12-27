@@ -1,11 +1,11 @@
-<p align="center"><img src="assets/icon.svg" width="96" alt="SkyScope icon"></p>
+<p align="center"><img src="assets/icon.svg" width="96" alt="Squawk icon"></p>
 
-<h1 align="center">SkyScope</h1>
+<h1 align="center">Squawk</h1>
 
 <p align="center">A live flight tracker for Windows, built on open ADS-B data.<br>
 Aircraft glide smoothly across the map and are colored by altitude, so you can read the traffic at a glance.</p>
 
-![SkyScope main window](docs/screenshot-map.png)
+![Squawk main window](docs/screenshot-map.png)
 
 ## Features
 
@@ -27,7 +27,7 @@ Aircraft glide smoothly across the map and are colored by altitude, so you can r
 
 ## Download
 
-Get the latest installer (`SkyScope-Setup-x.y.z.exe`) or the portable version (`SkyScope-Portable-x.y.z.exe`) from the **Releases** page. Windows 10 or later.
+Get the latest installer (`Squawk-Setup-x.y.z.exe`) or the portable version (`Squawk-Portable-x.y.z.exe`) from the **Releases** page. Windows 10 or later.
 
 The app is not code-signed, so Windows SmartScreen may warn you the first time: choose *More info → Run anyway*.
 
@@ -37,7 +37,7 @@ Without an account, OpenSky allows 400 credits a day, which lasts a few hours. A
 
 1. Sign in at [opensky-network.org](https://opensky-network.org) and open the **Account** page.
 2. Create an **API client** and copy its client ID and secret.
-3. In SkyScope open **Settings → API keys**, paste them and press **Verify and save**.
+3. In Squawk open **Settings → API keys**, paste them and press **Verify and save**.
 
 Optional: an [AeroDataBox](https://www.aerodatabox.com) key from RapidAPI (free plan available) unlocks scheduled and actual flight times and airport boards.
 
@@ -78,14 +78,14 @@ Pushing a tag such as `v1.1.0` makes the GitHub Actions workflow build both file
 | Dark and light map | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | ODbL |
 | Satellite map | [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2024) | Free for non-commercial use |
 
-Because several of these sources allow only non-commercial use, SkyScope must not be used commercially as it is.
+Because several of these sources allow only non-commercial use, Squawk must not be used commercially as it is.
 
 ## Good to know
 
-SkyScope is an independent project and is not affiliated with Flightradar24 or with any of the data providers above. Coverage depends on community-operated receivers, so some areas and flights may have gaps, and some details (photos, age, schedules) are not available for every aircraft.
+Squawk is an independent project and is not affiliated with Flightradar24 or with any of the data providers above. Coverage depends on community-operated receivers, so some areas and flights may have gaps, and some details (photos, age, schedules) are not available for every aircraft.
 
 ## License
 
-The SkyScope code, icons and documentation are released under the [MIT License](LICENSE). Third-party data keeps its own terms, listed above.
+The Squawk code, icons and documentation are released under the [MIT License](LICENSE). Third-party data keeps its own terms, listed above.
 
 **Co-authored by Claude (Anthropic)**

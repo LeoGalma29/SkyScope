@@ -1,4 +1,4 @@
-// SkyScope - il volo seguito resta aggiornato anche fuori dallo schermo (solo quello)
+// Squawk - il volo seguito resta aggiornato anche fuori dallo schermo (solo quello)
 (() => {
   let locked = null, away = false, seenAt = 0, busy = false;
   const back = document.createElement('button'); back.className = 'drw-btn'; back.hidden = true;

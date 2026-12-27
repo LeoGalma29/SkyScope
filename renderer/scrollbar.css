@@ -1,4 +1,4 @@
-/* SkyScope - barre di scorrimento sottili e in tinta con il tema scuro.
+/* Squawk - barre di scorrimento sottili e in tinta con il tema scuro.
    Per cambiarle: spessore = width - 2*border (qui 12 - 8 = 4 px, 6 px al passaggio del mouse),
    colori = le tre variabili qui sotto. */
 :root {

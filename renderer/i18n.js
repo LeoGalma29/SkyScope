@@ -1,4 +1,4 @@
-// SkyScope - testi dell'interfaccia in italiano e inglese.
+// Squawk - testi dell'interfaccia in italiano e inglese.
 // Le voci che finiscono in "Html" possono contenere tag: sono testi fissi dell'app, mai dati esterni.
 const I18N = {
   it: {
@@ -56,11 +56,11 @@ const I18N = {
     crPlanHtml: 'Rotte pianificate: <a href="#" data-ext-any="https://flightplandatabase.com">Flight Plan Database</a>, solo per simulazione di volo (non per uso aeronautico reale).',
     crAirlines: 'Compagnie aeree',
     crOfHtml: 'Codici delle compagnie da <a href="#" data-ext-any="https://openflights.org/data.html">OpenFlights</a>, licenza ODbL.',
-    crLogosHtml: 'I loghi (modalità opzionale) appartengono alle rispettive compagnie e sono mostrati solo per identificarle: vengono caricati da un servizio online e non fanno parte di SkyScope.',
-    crIcons: 'Icone', crIconsTxt: "Le sagome degli aerei e l'icona dell'app sono disegni originali di SkyScope.",
+    crLogosHtml: 'I loghi (modalità opzionale) appartengono alle rispettive compagnie e sono mostrati solo per identificarle: vengono caricati da un servizio online e non fanno parte di Squawk.',
+    crIcons: 'Icone', crIconsTxt: "Le sagome degli aerei e l'icona dell'app sono disegni originali di Squawk.",
     crLibs: 'Librerie', crNote: 'Nota',
-    crNoteTxt: 'SkyScope è un progetto indipendente e non è affiliato a Flightradar24 né ai fornitori di dati sopra elencati. La copertura dipende dai ricevitori della rete OpenSky e può presentare lacune.',
-    wTitle: 'Benvenuto in SkyScope',
+    crNoteTxt: 'Squawk è un progetto indipendente e non è affiliato a Flightradar24 né ai fornitori di dati sopra elencati. La copertura dipende dai ricevitori della rete OpenSky e può presentare lacune.',
+    wTitle: 'Benvenuto in Squawk',
     wIntro: 'Traffico aereo dal vivo, con gli aerei colorati per quota. Clicca un aereo per vederne foto, rotta e dati; clicca un aeroporto per partenze e arrivi.',
     wOsHtml: '<b>Consiglio:</b> senza account OpenSky hai 400 crediti al giorno, che bastano per qualche ora. Con un account gratuito diventano 4.000: lo colleghi in un minuto da Impostazioni → Chiavi API.',
     wTips: 'Lingua, unità di misura e tipo di mappa si cambiano in Impostazioni → Generale.',
@@ -165,11 +165,11 @@ const I18N = {
     crPlanHtml: 'Planned routes: <a href="#" data-ext-any="https://flightplandatabase.com">Flight Plan Database</a>, for flight simulation only (not for real aviation use).',
     crAirlines: 'Airlines',
     crOfHtml: 'Airline codes from <a href="#" data-ext-any="https://openflights.org/data.html">OpenFlights</a>, ODbL licence.',
-    crLogosHtml: 'Logos (optional mode) belong to their respective airlines and are shown only to identify them: they are loaded from an online service and are not part of SkyScope.',
-    crIcons: 'Icons', crIconsTxt: 'The aircraft silhouettes and the app icon are original SkyScope drawings.',
+    crLogosHtml: 'Logos (optional mode) belong to their respective airlines and are shown only to identify them: they are loaded from an online service and are not part of Squawk.',
+    crIcons: 'Icons', crIconsTxt: 'The aircraft silhouettes and the app icon are original Squawk drawings.',
     crLibs: 'Libraries', crNote: 'Note',
-    crNoteTxt: 'SkyScope is an independent project and is not affiliated with Flightradar24 or any of the data providers above. Coverage depends on the OpenSky receiver network and may have gaps.',
-    wTitle: 'Welcome to SkyScope',
+    crNoteTxt: 'Squawk is an independent project and is not affiliated with Flightradar24 or any of the data providers above. Coverage depends on the OpenSky receiver network and may have gaps.',
+    wTitle: 'Welcome to Squawk',
     wIntro: 'Live air traffic, with aircraft colored by altitude. Click an aircraft for its photos, route and data; click an airport for departures and arrivals.',
     wOsHtml: '<b>Tip:</b> without an OpenSky account you get 400 credits a day, enough for a few hours. A free account raises that to 4,000: connect it in a minute from Settings → API keys.',
     wTips: 'Language, units and map style can be changed in Settings → General.',

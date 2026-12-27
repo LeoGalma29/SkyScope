@@ -1,4 +1,4 @@
-SkyScope - tracker voli per Windows (Electron)
+Squawk - tracker voli per Windows (Electron)
 
 1. Installa Node.js LTS da https://nodejs.org
 2. Apri un terminale nella cartella e lancia:
@@ -47,7 +47,7 @@ aliante, pallone, drone). Se non è nota, l'aereo resta con la sagoma generica.
 Il progetto è pronto per GitHub: README in inglese, licenza MIT, .gitignore e
 build automatica (.github/workflows/build.yml). Creando un tag come v1.1.0 GitHub
 costruisce installer e portable e li allega a una nuova release.
-Prima di pubblicare: in package.json e LICENSE cambia "SkyScope contributors" con il tuo nome
+Prima di pubblicare: in package.json e LICENSE cambia "Squawk contributors" con il tuo nome
 o nickname, se vuoi comparire come autore.
 
 --- Build locale: errore "Cannot create symbolic link" ---

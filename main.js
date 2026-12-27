@@ -1,4 +1,10 @@
 const { app, BrowserWindow, ipcMain, net, session, shell, safeStorage, screen } = require('electron');
+// stessa cartella dati di prima del cambio nome: chiavi, diario e impostazioni restano
+{
+  const p = require('path'), base = app.getPath('appData');
+  const old = ['skyscope', 'SkyScope'].map(n => p.join(base, n));
+  app.setPath('userData', old.find(d => require('fs').existsSync(d)) || old[0]);
+}
 const path = require('path');
 const fs = require('fs');
 
@@ -81,7 +87,7 @@ function savedBounds() {
 function createWindow() {
   const b = savedBounds();
   const win = new BrowserWindow({
-    ...b, minWidth: 900, minHeight: 560, backgroundColor: '#0a0f1c', title: 'SkyScope', show: false,
+    ...b, minWidth: 900, minHeight: 560, backgroundColor: '#0a0f1c', title: 'Squawk', show: false,
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
@@ -618,8 +624,8 @@ app.whenReady().then(() => {
   session.defaultSession.webRequest.onBeforeSendHeaders(
     { urls: ['https://tile.openstreetmap.org/*'] },
     (details, cb) => {
-      details.requestHeaders['User-Agent'] = 'SkyScope/1.0 (desktop flight tracker)';
-      details.requestHeaders['Referer'] = 'https://skyscope.app/';
+      details.requestHeaders['User-Agent'] = 'Squawk/1.0 (desktop flight tracker)';
+      details.requestHeaders['Referer'] = 'https://squawk.app/';
       cb({ requestHeaders: details.requestHeaders });
     }
   );
@@ -632,7 +638,7 @@ const wxCache = new Map();
 async function wxGet(url, minutes) {
   const c = wxCache.get(url);
   if (c && Date.now() - c.at < minutes * 60000) return c.v;
-  const v = await getJson(url, { 'User-Agent': 'SkyScope/3.0' });
+  const v = await getJson(url, { 'User-Agent': 'Squawk/3.0' });
   if (wxCache.size > 300) wxCache.clear();
   wxCache.set(url, { at: Date.now() - (v ? 0 : (minutes - 1) * 60000), v });
   return v;
@@ -671,7 +677,7 @@ ipcMain.handle('set-source', (_e, s) => {
 let queue = Promise.resolve();   // al massimo una richiesta al secondo ai servizi comunitari
 function community(path) {
   const host = HOSTS[source.type] || HOSTS.adsblol;
-  const res = queue.then(() => getJson(host + path, { 'User-Agent': 'SkyScope/3.0' }));
+  const res = queue.then(() => getJson(host + path, { 'User-Agent': 'Squawk/3.0' }));
   queue = res.then(() => new Promise(r => setTimeout(r, 1100)));
   return res;
 }
@@ -708,7 +714,7 @@ ipcMain.handle('screenshot', async (e, rect) => {
   const { dialog } = require('electron');
   const win = BrowserWindow.fromWebContents(e.sender);
   const img = await win.webContents.capturePage(rect);
-  const r = await dialog.showSaveDialog(win, { defaultPath: 'skyscope.png', filters: [{ name: 'PNG', extensions: ['png'] }] });
+  const r = await dialog.showSaveDialog(win, { defaultPath: 'squawk.png', filters: [{ name: 'PNG', extensions: ['png'] }] });
   if (!r.canceled) await fs.promises.writeFile(r.filePath, img.toPNG());
 });
 
@@ -718,4 +724,47 @@ ipcMain.handle('one-aircraft', async (_e, hex) => {
   const j = source.type === 'local' ? await getJson(source.url) : await community(`/hex/${hex}`);
   const a = (j?.ac || j?.aircraft)?.find(x => x.hex === hex && Number.isFinite(x.lat));
   return a ? { ...plain(a), speed: typeof a.gs === 'number' ? a.gs * 0.514444 : null, age: a.seen_pos || 0 } : null;
+});
+
+// ---- ricerca mondiale ----
+ipcMain.handle('search', async (_e, terms) => {
+  const found = new Map();
+  for (const q of (Array.isArray(terms) ? terms : []).slice(0, 3)) {
+    if (!/^[A-Z0-9-]{3,8}$/.test(q)) continue;
+    const kinds = [...(/^[0-9A-F]{6}$/.test(q) ? ['hex'] : []), 'callsign', 'reg'];
+    for (const kind of kinds) {
+      const j = await community(`/${kind}/${q}`);
+      for (const a of j?.ac || [])
+        if (Number.isFinite(a.lat) && Number.isFinite(a.lon) && /^[0-9a-f]{6}$/i.test(a.hex))
+          found.set(a.hex, { ...plain(a), speed: typeof a.gs === 'number' ? a.gs * 0.514444 : null, age: a.seen_pos || 0 });
+      if (found.size) return [...found.values()].slice(0, 20);
+    }
+  }
+  return [];
+});
+
+// ---- area di notifica ----
+let tray = null, keepInTray = false, quitting = false;
+const showWindow = () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } };
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', showWindow);
+app.on('activate', showWindow);
+app.on('before-quit', () => { quitting = true; });
+app.on('browser-window-created', (_e, w) => w.on('close', e => {
+  if (keepInTray && tray && !quitting) { e.preventDefault(); w.hide(); }
+}));
+ipcMain.handle('show-window', showWindow);
+ipcMain.handle('set-tray', async (e, { on, lang } = {}) => {
+  const { Tray, Menu } = require('electron');
+  keepInTray = !!on;
+  e.sender.setBackgroundThrottling(!keepInTray);   // gli avvisi devono restare puntuali a finestra nascosta
+  if (!keepInTray) { tray?.destroy(); tray = null; return; }
+  if (!tray) {
+    const icon = await app.getFileIcon(process.execPath, { size: 'small' });
+    if (tray || !keepInTray) return;
+    tray = new Tray(icon); tray.setToolTip('Squawk'); tray.on('click', showWindow);
+  }
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: lang === 'it' ? 'Apri Squawk' : 'Open Squawk', click: showWindow },
+    { label: lang === 'it' ? 'Esci' : 'Quit', click: () => app.quit() }]));
 });
