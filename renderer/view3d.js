@@ -16,7 +16,7 @@
   const fail = msg => { $('e3d').textContent = tx('Vista 3D non disponibile: ', '3D view unavailable: ') + msg; };
   function init() {
     if (!window.maplibregl) return fail(tx('MapLibre non è installato. Chiudi l’app, lancia "npm install" e riavviala.', 'MapLibre is not installed. Close the app, run "npm install" and restart.'));
-    m = new maplibregl.Map({ container:'c3d', style:'https://tiles.openfreemap.org/styles/liberty', center:[map.getCenter().lng, map.getCenter().lat], zoom:8, pitch:65, maxPitch:80, minZoom:1.5 });
+    m = new maplibregl.Map({ container:'c3d', style:'https://tiles.openfreemap.org/styles/liberty', center:[map.getCenter().lng, map.getCenter().lat], zoom:Math.max(1.5, map.getZoom() - 1), pitch:65, maxPitch:80, minZoom:1.5 });
     m.on('error', e => fail(e.error?.message || String(e.error)));
     m.addControl(new maplibregl.NavigationControl({ visualizePitch:true }), 'bottom-right');
     m.on('load', () => {
@@ -46,6 +46,13 @@
       m.on('mouseenter', 'planes', () => m.getCanvas().style.cursor = 'pointer');
       m.on('mouseleave', 'planes', () => m.getCanvas().style.cursor = '');
       ready = true; draw(); drawPlanes();
+      // la mappa 2D (sotto) segue la telecamera: è la sua area a decidere quali aerei scaricare
+      let wait;
+      m.on('moveend', () => { clearTimeout(wait); wait = setTimeout(() => {
+        if (box.hidden || following) return;
+        const c = m.getCenter().wrap();
+        map.setView([c.lat, c.lng], Math.max(map.getMinZoom(), Math.floor(m.getZoom())), { animate:false });
+      }, 700); });
     });
     m.on('zoomend', () => { draw(); drawPlanes(); });
   }
@@ -134,7 +141,8 @@
   btn.onclick = () => {
     box.hidden = !box.hidden; btn.textContent = box.hidden ? '3D' : '2D';
     if (box.hidden) return;
-    if (!m) { try { init(); } catch (e) { m = null; fail(e.message); } } else m.resize();
+    if (!m) { try { init(); } catch (e) { m = null; fail(e.message); } }
+    else { m.resize(); m.jumpTo({ center:[map.getCenter().lng, map.getCenter().lat], zoom:Math.max(1.5, map.getZoom() - 1) }); }
     if (!m) return;
     fitted = null; refresh();
   };
