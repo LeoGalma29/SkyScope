@@ -2,7 +2,7 @@
 (() => {
   let locked = null, away = false, seenAt = 0, busy = false;
   const back = document.createElement('button'); back.className = 'drw-btn'; back.hidden = true;
-  back.style.cssText = 'right:auto;left:50%;top:64px;transform:translateX(-50%)';
+  back.style.cssText = 'right:auto;left:50%;top:64px;transform:translateX(-50%);display:none';
   $('mapwrap').append(back);
 
   // il pulsante "Segui" accende e spegne il blocco; trascinare la mappa lo lascia attivo
@@ -38,6 +38,7 @@
   setInterval(() => {
     if (locked && selected !== locked) { locked = null; away = false; }
     back.hidden = !locked || following;
+    back.style.display = back.hidden ? 'none' : '';   // non dipende dal foglio di stile
     if (!back.hidden) back.textContent = (LANG === 'it' ? 'Torna a ' : 'Back to ') + ((planes.get(locked)?.s[1] || '').trim() || locked);
   }, 500);
   back.onclick = () => {

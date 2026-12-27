@@ -26,3 +26,4 @@ body.drawer .leaflet-right { right:312px; }
 .drw label.tg input:checked { background:radial-gradient(circle at 26px 50%,#fff 7px,transparent 7.5px) #16a878; }
 #wxLv { margin-top:4px; }
 @media (prefers-reduced-motion:reduce) { .drw, #card { transition:none; } }
+.drw-btn[hidden] { display:none; }
