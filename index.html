@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src https://tiles.openfreemap.org https://tiles.maps.eox.at https://s3.amazonaws.com; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>SkyScope</title>
+<title>Squawk</title>
 <link rel="stylesheet" href="node_modules/leaflet/dist/leaflet.css">
 <link rel="stylesheet" href="node_modules/maplibre-gl/dist/maplibre-gl.css">
 <link rel="stylesheet" href="renderer/style.css">
@@ -15,7 +15,7 @@
 <div id="app">
   <aside>
     <div class="sec">
-      <div class="hdrow"><h1><img src="assets/icon.svg" alt="" class="logo">Sky<span>Scope</span></h1><button class="ibtn" id="openSettings" data-i18n-title="settings">⚙</button></div>
+      <div class="hdrow"><h1><img src="assets/icon.svg" alt="" class="logo">Squ<span>awk</span></h1><button class="ibtn" id="openSettings" data-i18n-title="settings">⚙</button></div>
       <div class="sub" data-i18n="subtitle"></div>
       <div class="chips"><div class="chip"><b id="cAir">0</b><span data-i18n="inAir"></span></div><div class="chip"><b id="cGnd">0</b><span data-i18n="onGround"></span></div></div>
     </div>
@@ -167,5 +167,6 @@
 <script src="renderer/tools.js"></script>
 <script src="renderer/view3d.js"></script>
 <script src="renderer/lock.js"></script>
+<script src="renderer/search.js"></script>
 </body>
 </html>

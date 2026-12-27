@@ -1,4 +1,4 @@
-// SkyScope - vista 3D (MapLibre): scia del volo selezionato come nastro in quota
+// Squawk - vista 3D (MapLibre): scia del volo selezionato come nastro in quota
 (() => {
   const tx = (it, en) => LANG === 'it' ? it : en;
   const css = document.createElement('style');

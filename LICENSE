@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 SkyScope contributors
+Copyright (c) 2026 Squawk contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -22,6 +22,6 @@ SOFTWARE.
 
 ---
 
-This licence covers SkyScope's own code, icons and documentation. The data the
+This licence covers Squawk's own code, icons and documentation. The data the
 app shows comes from third parties with their own terms (see README.md, "Data
 sources"): OpenSky Network and Planespotters.net allow non-commercial use only.

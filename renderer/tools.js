@@ -1,4 +1,4 @@
-// SkyScope - profilo del volo, filtri salvati, esportazione, diario, giorno e notte
+// Squawk - profilo del volo, filtri salvati, esportazione, diario, giorno e notte
 (() => {
   const tx = (it, en) => LANG === 'it' ? it : en;
   const add = (title, html) => { const s = document.createElement('div'); s.className = 'drw-sec'; s.innerHTML = `<h4>${title}</h4>${html}`; document.querySelector('.drw-body').append(s); };
@@ -37,7 +37,7 @@
     if (!path) return;
     const name = (planes.get(hex)?.s[1] || '').trim() || hex;
     const out = kind === 'csv' ? 'time,lat,lon,alt_m,ground\n' + path.map(p => [iso(p[0]), p[1], p[2], p[3] ?? '', p[4]].join()).join('\n')
-      : kind === 'gpx' ? `<?xml version="1.0"?><gpx version="1.1" creator="SkyScope" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${esc(name)}</name><trkseg>${path.map(p => `<trkpt lat="${p[1]}" lon="${p[2]}"><ele>${p[3] || 0}</ele><time>${iso(p[0])}</time></trkpt>`).join('')}</trkseg></trk></gpx>`
+      : kind === 'gpx' ? `<?xml version="1.0"?><gpx version="1.1" creator="Squawk" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${esc(name)}</name><trkseg>${path.map(p => `<trkpt lat="${p[1]}" lon="${p[2]}"><ele>${p[3] || 0}</ele><time>${iso(p[0])}</time></trkpt>`).join('')}</trkseg></trk></gpx>`
       : `<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Placemark><name>${esc(name)}</name><LineString><altitudeMode>absolute</altitudeMode><coordinates>${path.map(p => `${p[2]},${p[1]},${p[3] || 0}`).join(' ')}</coordinates></LineString></Placemark></kml>`;
     download(`${name}.${kind}`, out);
   }

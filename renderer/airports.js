@@ -1,4 +1,4 @@
-// SkyScope - aeroporti sulla mappa (dati OurAirports, pubblico dominio, inclusi nell'app)
+// Squawk - aeroporti sulla mappa (dati OurAirports, pubblico dominio, inclusi nell'app)
 // Disegno su canvas e solo per l'area visibile: con ~73.000 aeroporti nessun elemento HTML per punto.
 (() => {
   // zoom minimo per tipo: 0 grande, 1 medio, 2 piccolo, 3 eliporto, 4 idroscalo, 5 palloni

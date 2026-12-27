@@ -1,4 +1,4 @@
-// SkyScope - fonte dei dati, aerei da seguire con notifiche, "chi sta sopra di me"
+// Squawk - fonte dei dati, aerei da seguire con notifiche, "chi sta sopra di me"
 (() => {
   const tx = (it, en) => LANG === 'it' ? it : en;
   const cfg = { src:'opensky', url:'', watch:[], home:null, radius:10, ...store.get('follow', {}) };
@@ -28,7 +28,7 @@
   $('fOff').onclick = () => { cfg.home = null; save(); showRing(); $('fNear').textContent = ''; };
 
   const seen = new Map(), inside = new Set(), alarms = new Set();
-  const notify = (title, a, extra = '') => new Notification(title, { body:[a.cs || a.hex, a.reg, a.type, extra].filter(Boolean).join(' · ') });
+  const notify = (title, a, extra = '') => { new Notification(title, { body:[a.cs || a.hex, a.reg, a.type, extra].filter(Boolean).join(' · ') }).onclick = () => window.api.showWindow(); };
   const watched = a => cfg.watch.some(w => (a.cs || '').startsWith(w) || (a.reg || '').replace(/-/g, '') === w.replace(/-/g, ''));
   function check(a) {
     if (/^7[567]00$/.test(a.squawk) && !alarms.has(a.hex + a.squawk)) { alarms.add(a.hex + a.squawk); notify(tx('Emergenza ', 'Emergency ') + a.squawk, a); }

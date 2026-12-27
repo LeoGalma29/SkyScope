@@ -1,4 +1,4 @@
-/* SkyScope - compagnia aerea dal callsign: badge con il codice (disegno originale)
+/* Squawk - compagnia aerea dal callsign: badge con il codice (disegno originale)
    e, se disponibile, il logo caricato da un servizio esterno al momento dell'uso.
    Nessun logo è incluso nell'app: appartengono alle rispettive compagnie. */
 (function () {

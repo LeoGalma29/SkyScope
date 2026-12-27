@@ -1,4 +1,4 @@
-/* SkyScope 3.0 - nuovo aspetto */
+/* Squawk 3.0 - nuovo aspetto */
 :root { --bg:#08111f; --panel:#0f1b30; --panel2:#152440; --line:#253759; --mut:#93a6c8; --num:"Bahnschrift","Segoe UI",sans-serif; }
 #app { grid-template-columns:320px 1fr; }
 h1, .cs, .route .ap, .chip b, .tile b, #cd { font-family:var(--num); }
