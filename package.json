@@ -1,6 +1,6 @@
 {
   "name": "squawk",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "Squawk - live flight tracker for Windows (OpenSky ADS-B data)",
   "author": "Squawk contributors",
   "license": "MIT",
@@ -44,12 +44,22 @@
       ]
     },
     "mac": {
-      "target": [{ "target": "dmg", "arch": ["x64", "arm64"] }],
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
       "category": "public.app-category.travel",
       "artifactName": "${productName}-${version}-mac-${arch}.${ext}"
     },
     "linux": {
-      "target": ["AppImage"],
+      "target": [
+        "AppImage"
+      ],
       "category": "Utility",
       "artifactName": "${productName}-${version}-linux.${ext}"
     },
