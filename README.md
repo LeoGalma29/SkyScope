@@ -2,7 +2,7 @@
 
 <h1 align="center">Squawk</h1>
 
-<p align="center">A live flight tracker for Windows, built on open ADS-B data.<br>
+<p align="center">A live flight tracker for Windows, with experimental macOS and Linux builds, built on open ADS-B data.<br>
 Aircraft glide smoothly across the map and are colored by altitude, so you can read the traffic at a glance.</p>
 
 ![Squawk main window](docs/screenshot-map.png)
@@ -19,6 +19,15 @@ Aircraft glide smoothly across the map and are colored by altitude, so you can r
 - **English and Italian** – follows the Windows language, switchable in Settings.
 - **Aviation or metric units** – feet and knots, or metres and km/h.
 - **Built to save credits** – limit the queried area and the number of aircraft shown when zoomed out. The sidebar shows how many OpenSky credits you have left today.
+- **Search worldwide** – find an aircraft by flight number, callsign, registration or hex code, even outside the visible area.
+- **Weather** – rain radar, winds aloft at three altitudes, METAR and TAF in airport popups, SIGMET areas, and a headwind or tailwind estimate for the selected flight.
+- **3D view** – satellite map with terrain, all aircraft at altitude and the selected flight’s path as a 3D ribbon; true or exaggerated altitude.
+- **Follow anywhere** – the followed aircraft keeps updating when you look elsewhere, in 2D and 3D.
+- **More position sources** – OpenSky, adsb.lol, airplanes.live or your own ADS-B receiver.
+- **Alerts** – watch flights, registrations or airlines, get emergency squawk warnings and see what is flying above your home.
+- **Tray mode** – optionally keep running when the window is closed.
+- **Flight profile, filters and export** – altitude and speed chart, saved filters, KML/GPX/CSV export and map screenshots.
+- **Sighting log and night shadow** – keep a record of the aircraft you have seen and show day and night on the map.
 - **Keyboard** – <kbd>Ctrl</kbd>+<kbd>F</kbd> to search, <kbd>Enter</kbd> to open the first result, <kbd>Esc</kbd> to close the card.
 
 | Settings | Satellite map |
@@ -28,6 +37,10 @@ Aircraft glide smoothly across the map and are colored by altitude, so you can r
 ## Download
 
 Get the latest installer (`Squawk-Setup-x.y.z.exe`) or the portable version (`Squawk-Portable-x.y.z.exe`) from the **Releases** page. Windows 10 or later.
+
+Experimental builds are also available for macOS (`.dmg`, Intel and Apple silicon) and Linux (`.AppImage`).
+
+On macOS, if the app is reported as damaged, run `xattr -cr /Applications/Squawk.app`.
 
 The app is not code-signed, so Windows SmartScreen may warn you the first time: choose *More info → Run anyway*.
 
@@ -54,7 +67,7 @@ npm run build      # portable .exe in dist/
 npm run dist       # installer + portable .exe in dist/
 ```
 
-Pushing a tag such as `v1.1.0` makes the GitHub Actions workflow build both files and attach them to a new release.
+Pushing a tag such as `v3.3.0` makes the GitHub Actions workflow build the Windows, macOS and Linux files and attach them to a new release.
 
 ### Project layout
 
@@ -62,7 +75,7 @@ Pushing a tag such as `v1.1.0` makes the GitHub Actions workflow build both file
 | --- | --- |
 | `main.js` | Electron main process: data requests, API keys, window |
 | `preload.js` | The small, safe bridge between the page and the main process |
-| `index.html`, `renderer/` | The interface: map, aircraft, airports, translations, styles |
+| `index.html`, `renderer/` | The interface: map, 3D view, aircraft, airports, weather, tools, translations, styles |
 | `data/airports.json` | Airport database (from OurAirports) |
 | `assets/`, `build/` | App icon |
 
@@ -74,13 +87,26 @@ Pushing a tag such as `v1.1.0` makes the GitHub Actions workflow build both file
 | Routes, aircraft details | [adsbdb](https://www.adsbdb.com), [hexdb.io](https://hexdb.io) | Free access |
 | Schedules (optional) | [AeroDataBox](https://www.aerodatabox.com) | Your own key |
 | Photos | [Planespotters.net](https://www.planespotters.net), [airport-data.com](https://www.airport-data.com) | Credited and linked; non-commercial use |
+| Alternative positions, search | [adsb.lol](https://adsb.lol) | ODbL |
+| Alternative positions | [airplanes.live](https://airplanes.live) | Non-commercial use |
+| Rain radar | [RainViewer](https://www.rainviewer.com) | Personal and educational use, attribution required |
+| Winds aloft | [Open-Meteo](https://open-meteo.com) | CC BY 4.0; free API for non-commercial use |
+| METAR, TAF, SIGMET | [Aviation Weather Center](https://aviationweather.gov) (NOAA/NWS) | US government service |
+| 3D map | [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://openmaptiles.org), data from OpenStreetMap | Attribution required |
+| Terrain | [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, AWS Open Data) | [Source attributions](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) |
 | Airports | [OurAirports](https://ourairports.com/data/) | Public domain |
 | Dark and light map | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | ODbL |
 | Satellite map | [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2024) | Free for non-commercial use |
 
 Because several of these sources allow only non-commercial use, Squawk must not be used commercially as it is.
 
+### Libraries
+
+[Leaflet](https://leafletjs.com) (BSD-2-Clause), [MapLibre GL JS](https://maplibre.org) (BSD-3-Clause), [Electron](https://www.electronjs.org) (MIT), [electron-updater](https://www.electron.build) (MIT).
+
 ## Good to know
+
+Weather and flight data are **not for operational or navigational use**. Alerts work only while the app is running.
 
 Squawk is an independent project and is not affiliated with Flightradar24 or with any of the data providers above. Coverage depends on community-operated receivers, so some areas and flights may have gaps, and some details (photos, age, schedules) are not available for every aircraft.
 

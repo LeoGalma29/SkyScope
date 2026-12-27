@@ -16,10 +16,11 @@
   const fail = msg => { $('e3d').textContent = tx('Vista 3D non disponibile: ', '3D view unavailable: ') + msg; };
   function init() {
     if (!window.maplibregl) return fail(tx('MapLibre non è installato. Chiudi l’app, lancia "npm install" e riavviala.', 'MapLibre is not installed. Close the app, run "npm install" and restart.'));
-    m = new maplibregl.Map({ container:'c3d', style:'https://tiles.openfreemap.org/styles/liberty', center:[map.getCenter().lng, map.getCenter().lat], zoom:8, pitch:65, maxPitch:80 });
+    m = new maplibregl.Map({ container:'c3d', style:'https://tiles.openfreemap.org/styles/liberty', center:[map.getCenter().lng, map.getCenter().lat], zoom:8, pitch:65, maxPitch:80, minZoom:1.5 });
     m.on('error', e => fail(e.error?.message || String(e.error)));
     m.addControl(new maplibregl.NavigationControl({ visualizePitch:true }), 'bottom-right');
     m.on('load', () => {
+      m.setProjection({ type:'globe' });   // Terra sferica; da vicino torna piana da sola
       // satellite sotto i nomi; restano visibili solo etichette e confini
       const layers = m.getStyle().layers;
       m.addSource('sat', { type:'raster', tileSize:256, maxzoom:14, tiles:['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg'],
@@ -49,7 +50,7 @@
     m.on('zoomend', () => { draw(); drawPlanes(); });
   }
   // quota del terreno (già accentuata) sotto un punto: le altezze restano riferite al livello del mare
-  const ground = (lon, lat) => { const q = m.queryTerrainElevation([lon, lat]); return q == null ? 0 : q + (m.transform.elevation || 0); };
+  const ground = (lon, lat) => { return m.queryTerrainElevation([lon, lat]) || 0; };   // MapLibre 5: quota assoluta
   function draw() {
     if (!ready || box.hidden) return;
     const p = planes.get(selected);

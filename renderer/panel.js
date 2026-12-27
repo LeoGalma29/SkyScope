@@ -34,3 +34,25 @@
   document.addEventListener('change', labels); document.addEventListener('click', labels);
   labels();
 })();
+
+// crediti delle fonti aggiunte dalla 3.0
+(() => {
+  const link = (url, name) => `${name} (${url.slice(8)})`;   // testo semplice: openExternal accetta solo alcuni siti
+  const ul = document.createElement('ul');
+  ul.innerHTML = [
+    `${link('https://adsb.lol', 'adsb.lol')} — ODbL`, `${link('https://airplanes.live', 'airplanes.live')} — non-commercial`,
+    `${link('https://www.rainviewer.com', 'RainViewer')} — radar`, `${link('https://open-meteo.com', 'Open-Meteo.com')} — CC BY 4.0`,
+    'Aviation Weather Center (NOAA/NWS) — METAR, TAF, SIGMET', 'OpenFreeMap © OpenMapTiles — data from OpenStreetMap',
+    'Terrain Tiles (Mapzen, AWS Open Data)', 'MapLibre GL JS — BSD-3-Clause', 'electron-updater — MIT'
+  ].map(t => `<li>${t}</li>`).join('');
+  document.querySelector('[data-pane="credits"]').append(ul);
+})();
+
+// limite allo zoom indietro: il mondo riempie sempre la mappa, senza copie una sopra l'altra
+(() => {
+  const limit = () => map.setMinZoom(Math.max(2, Math.ceil(Math.log2($('mapwrap').clientHeight / 256))));
+  map.setMaxBounds([[-85, -540], [85, 540]]);
+  map.options.maxBoundsViscosity = 1;
+  window.addEventListener('resize', limit);
+  limit();
+})();
