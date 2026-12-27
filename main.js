@@ -768,3 +768,19 @@ ipcMain.handle('set-tray', async (e, { on, lang } = {}) => {
     { label: lang === 'it' ? 'Apri Squawk' : 'Open Squawk', click: showWindow },
     { label: lang === 'it' ? 'Esci' : 'Quit', click: () => app.quit() }]));
 });
+
+// ---- aggiornamenti automatici ----
+app.whenReady().then(() => {
+  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR || process.platform === 'darwin') return;
+  const { dialog } = require('electron');
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.on('error', err => console.warn('Aggiornamento:', err.message));
+  autoUpdater.on('update-downloaded', async info => {
+    const r = await dialog.showMessageBox({
+      message: `Squawk ${info.version} è pronto`,
+      buttons: ['Riavvia e aggiorna', 'Più tardi']
+    });
+    if (r.response === 0) autoUpdater.quitAndInstall();
+  });
+  autoUpdater.checkForUpdates().catch(() => {});
+});
