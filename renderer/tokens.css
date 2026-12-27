@@ -1,0 +1,55 @@
+/* Squawk - font, colori e misure. Per cambiare aspetto si parte da qui.
+   L'interfaccia è neutra (carta, inchiostro, verde grigio di console): il colore è riservato ai dati.
+   Le strip restano di carta in entrambi i temi, di notte sono solo meno luminose. */
+@font-face { font-family:"B612"; font-weight:400; font-display:block; src:url("../assets/fonts/b612-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family:"B612"; font-weight:700; font-display:block; src:url("../assets/fonts/b612-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family:"B612 Mono"; font-weight:400; font-display:block; src:url("../assets/fonts/b612-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family:"B612 Mono"; font-weight:700; font-display:block; src:url("../assets/fonts/b612-mono-latin-700-normal.woff2") format("woff2"); }
+
+:root {
+  --font:"B612","Segoe UI",system-ui,sans-serif;
+  --mono:"B612 Mono","Cascadia Mono",Consolas,monospace;
+
+  /* carta e penne: uguali nei due temi */
+  --ink:#16201c;                    /* stampa sulle strip */
+  --ink-2:#4f5d56;                  /* stampa secondaria */
+  --print:rgba(22,32,28,.2);        /* filetti stampati */
+  --pen:#2438b4;                    /* penna blu: solo per le correzioni di quota */
+  --hi:#ffe45c;                     /* evidenziatore: solo per l'aereo scelto e i comandi attivi */
+
+  --r:4px;
+  --gap:12px;
+  --bay-w:376px;
+  --card-w:384px;
+  --status-h:36px;
+  --out:cubic-bezier(.2,.8,.2,1);
+}
+
+:root, :root[data-theme="light"] {
+  color-scheme:light;
+  --paper:#fcfdfb;  --paper-2:#eef2ed;
+  --rack:#b7c3bc;   --rack-2:#a3b1a9;   --rack-text:#36443d;
+  --panel:#edf1ed;  --field:#fdfefd;    --line:#c6d0ca;
+  --text:#16201c;   --text-2:#4f5d56;
+  --solid:#16201c;  --on-solid:#fcfdfb;
+  --good:#1a7044;   --warn:#8a5200;     --bad:#b3261b;
+  --thumb:#8a9a91;  --thumb-2:#6d7e75;
+  --veil:rgba(22,32,28,.42);
+  --lift:0 1px 2px rgba(22,32,28,.28), 0 10px 28px rgba(22,32,28,.2);
+}
+:root[data-theme="dark"] {
+  color-scheme:dark;
+  --paper:#dce1da;  --paper-2:#cad1c8;
+  --rack:#101714;   --rack-2:#090d0b;   --rack-text:#a3b0a9;
+  --panel:#1c2622;  --field:#121916;    --line:#35433d;
+  --text:#e7ece7;   --text-2:#a3b0a9;
+  --solid:#dce1da;  --on-solid:#16201c;
+  --good:#7fd3a4;   --warn:#f0b35c;     --bad:#ff9285;
+  --thumb:#44534c;  --thumb-2:#5f7168;
+  --veil:rgba(4,7,6,.62);
+  --lift:0 1px 2px rgba(0,0,0,.5), 0 12px 30px rgba(0,0,0,.42);
+}
+
+/* mappa: etichette e contorni cambiano con il fondo, non con il tema dell'interfaccia */
+body.tone-dark  { --halo:#0b110f; --tag:#f3f6f2; --pl-line:#0a100e; }
+body.tone-light { --halo:#ffffff; --tag:#16201c; --pl-line:#ffffff; }

@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs><radialGradient id="bg" cx="50%" cy="42%" r="70%"><stop offset="0" stop-color="#16233f"/><stop offset="1" stop-color="#0a0f1c"/></radialGradient><linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2ee6a6" stop-opacity="0"/><stop offset="1" stop-color="#2ee6a6" stop-opacity=".55"/></linearGradient><clipPath id="c"><rect width="256" height="256" rx="56"/></clipPath></defs><g clip-path="url(#c)"><rect width="256" height="256" fill="url(#bg)"/><g fill="none" stroke="#2ee6a6" stroke-width="5"><circle cx="128" cy="128" r="96" opacity=".28"/><circle cx="128" cy="128" r="64" opacity=".38"/><circle cx="128" cy="128" r="32" opacity=".5"/></g><path d="M128 128 L128 18 A110 110 0 0 1 222 73 Z" fill="url(#sw)" opacity=".9" transform="rotate(20 128 128)"/><circle cx="58" cy="170" r="7" fill="#38bdf8"/><circle cx="190" cy="190" r="6" fill="#f6e05e"/><g transform="translate(128 128) rotate(45) scale(7.2) translate(-12 -12)"><path d="M12 1.2L12.9 2.3L13.2 4.5L13.25 9.2L22.4 13.9L22.4 15.3L13.25 13.6L13.1 18.2L16.6 20.3L16.6 21.5L12.9 20.9L12.6 22.4L11.4 22.4L11.1 20.9L7.4 21.5L7.4 20.3L10.9 18.2L10.75 13.6L1.6 15.3L1.6 13.9L10.75 9.2L10.8 4.5L11.1 2.3L12 1.2Z" fill="#ffffff" stroke="#0a0f1c" stroke-width=".5" stroke-linejoin="round"/></g></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- tre strip di volo nella rastrelliera; quella in mezzo sporge, come il volo aperto nell'app -->
+  <rect width="256" height="256" rx="50" fill="#24332d"/>
+  <rect x="24" y="24" width="176" height="56" rx="5" fill="#fcfdfb"/>
+  <path d="M29 24h19v56h-19a5 5 0 0 1-5-5v-46a5 5 0 0 1 5-5z" fill="#e8641c"/>
+  <rect x="24" y="176" width="176" height="56" rx="5" fill="#fcfdfb"/>
+  <path d="M29 176h19v56h-19a5 5 0 0 1-5-5v-46a5 5 0 0 1 5-5z" fill="#1670c4"/>
+  <rect x="56" y="100" width="176" height="56" rx="5" fill="#fcfdfb"/>
+  <path d="M61 100h19v56h-19a5 5 0 0 1-5-5v-46a5 5 0 0 1 5-5z" fill="#22985a"/>
+  <g transform="translate(160 128) rotate(90) scale(2.15) translate(-12 -12)" fill="#16201c"><path d="M12 1.2L12.9 2.3L13.2 4.5L13.25 9.2L22.4 13.9L22.4 15.3L13.25 13.6L13.1 18.2L16.6 20.3L16.6 21.5L12.9 20.9L12.6 22.4L11.4 22.4L11.1 20.9L7.4 21.5L7.4 20.3L10.9 18.2L10.75 13.6L1.6 15.3L1.6 13.9L10.75 9.2L10.8 4.5L11.1 2.3L12 1.2Z"/><rect x="15.45" y="9" width="1.5" height="2.8" rx=".5"/><rect x="7.05" y="9" width="1.5" height="2.8" rx=".5"/></g>
+</svg>

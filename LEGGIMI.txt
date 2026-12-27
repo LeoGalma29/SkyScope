@@ -9,13 +9,23 @@ Squawk - tracker voli per Windows (Electron)
 
 Note: senza account OpenSky hai 400 crediti al giorno; con un account gratuito 4.000.
 Per collegarlo: accedi su opensky-network.org, apri la pagina Account, crea un "API client"
-e incolla client ID e secret in Impostazioni > Chiavi API. La barra laterale mostra
+e incolla client ID e secret in Impostazioni > Chiavi API. La barra in basso mostra
 i crediti rimasti oggi, letti direttamente da OpenSky.
 
-Scorciatoie: Ctrl+F cerca, Invio apre il primo risultato, Esc chiude la scheda.
-Nella scheda di un aereo, "Segui aereo" lo tiene al centro della mappa.
+--- Come si legge una strip ---
+Ogni aereo è una strip, come quelle di carta usate in torre di controllo.
+- Il bordo colorato è la quota: arancio vicino a terra, verde a metà, viola in alto.
+- Il numero barrato a penna è la quota di prima, se l'aereo sale o scende.
+- La strip che sporge è il volo aperto nella scheda a destra.
+- Le strip rosse in cima sono emergenze (squawk 7500, 7600, 7700).
+Le intestazioni ordinano l'elenco; la scala in basso a destra mostra una sola fascia di quota.
+
+Scorciatoie: Ctrl+F cerca, Invio apre il primo risultato, frecce per scorrere le strip,
+Ctrl+B riduce o apre il pannello, Esc chiude la scheda.
+Nella scheda di un aereo, "Segui" lo tiene al centro della mappa.
 La scia mostra tutto il percorso del volo dal decollo (OpenSky), colorata per quota;
 "Tutta la rotta" adatta la mappa per vederlo intero.
+Il volo aperto e la sua rotta restano visibili anche fuori dall'area scaricata.
 
 --- Foto, rotta e orari ---
 - Foto: Planespotters.net (hex e registrazione), airport-data.com e adsbdb, con galleria e crediti.
@@ -29,13 +39,15 @@ La scia mostra tutto il percorso del volo dal decollo (OpenSky), colorata per qu
 Circa 73.000 aeroporti, eliporti e idroscali (OurAirports, pubblico dominio), inclusi nell'app.
 Compaiono in base allo zoom: prima i grandi, poi i medi, i piccoli solo da vicino.
 Clic su un aeroporto: nome, codici, altitudine e pulsante "Partenze e arrivi".
-Si spengono con la casella "Aeroporti" nella barra laterale.
+Si spengono da Mappa > Aeroporti, nel pannello a sinistra.
 
---- Impostazioni (icona ingranaggio in alto a sinistra) ---
-- Generale: lingua (automatica, italiano, inglese), unità (piedi/nodi o metri/km/h),
-  mappa (scura, chiara, satellite), aeroporti, guida iniziale.
-- Chiavi API: account OpenSky (client ID e secret) e chiave AeroDataBox.
-- Orari aeroporto: cerca partenze/arrivi di un aeroporto per codice ICAO o IATA (richiede la chiave).
+--- Pannello a sinistra ---
+Voli (elenco), Orari (tabellone di un aeroporto, richiede la chiave AeroDataBox), Mappa (sfondo,
+etichette, scia, aeroporti, meteo, immagine e CSV), Filtri, Avvisi (aerei da seguire, sopra di me), Diario.
+
+--- Impostazioni (in alto a destra) ---
+- Generale: tema (come Windows, chiaro, scuro), lingua, unità, etichette, area di notifica, guida iniziale.
+- Chiavi API: fonte delle posizioni, account OpenSky, AeroDataBox, Flight Plan Database.
 - Diritti d'autore: fonti dati, foto, mappe e licenze delle librerie usate.
 
 --- Icone per tipo di aeromobile ---

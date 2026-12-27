@@ -3,12 +3,7 @@
   const tx = (it, en) => LANG === 'it' ? it : en;
   const LV = { 10000:700, 24000:400, 34000:250 };
   const saved = store.get('wx', {});
-  const box = document.createElement('div'); box.className = 'grid2';
-  box.innerHTML = `<label class="tg"><input type="checkbox" id="wxRain"> <span></span></label><label class="tg"><input type="checkbox" id="wxSig"> <span></span></label>
-    <label class="tg"><input type="checkbox" id="wxWind"> <span></span></label><select id="wxLv">${Object.keys(LV).map(f => `<option value="${f}">${f} ft</option>`).join('')}</select>`;
-  document.querySelector('aside .grid2').after(box);
-  const note = document.createElement('div'); note.className = 'note'; box.after(note);
-  const air = document.createElement('div'); air.className = 'note'; $('live').after(air);
+  const note = $('wxNote'), air = $('airwind');
   const pane = (n, z) => { map.createPane(n).style.zIndex = z; return n; };
   pane('rain', 350); pane('sigmet', 380); pane('wind', 395);
   let rain = null, frame = 0;
@@ -24,7 +19,7 @@
   async function drawSig() {
     sig.clearLayers(); if (!$('wxSig').checked) return;
     const list = await window.api.wxSigmet(); sig.clearLayers(); if (!$('wxSig').checked) return;
-    for (const s of list) L.polygon(s.pts, { pane:'sigmet', color:s.hazard === 'TS' ? '#ff5d73' : '#ff9f6b', weight:1.5, fillOpacity:.08, bubblingMouseEvents:false })
+    for (const s of list) popupRoom(L.polygon(s.pts, { pane:'sigmet', color:s.hazard === 'TS' ? '#d8362a' : '#d97a1e', weight:1.5, fillOpacity:.08, bubblingMouseEvents:false }))
       .bindPopup(`<b>SIGMET ${esc(s.hazard)}</b><br>${esc(s.raw)}`).addTo(sig);
   }
   let seq = 0;
@@ -36,7 +31,7 @@
     const r = await window.api.wxWind(pts, LV[$('wxLv').value]); if (n !== seq) return;
     wind.clearLayers();
     r?.forEach((w, i) => w && L.marker(pts[i], { pane:'wind', interactive:false, icon:L.divIcon({ className:'', iconSize:[60, 34],
-      html:`<div style="text-align:center;font:600 10px sans-serif;color:#9fd8ff;text-shadow:0 0 3px #000,0 0 3px #000"><div style="font-size:20px;line-height:20px;transform:rotate(${+w.dir}deg)">↓</div>${esc(U.spd(w.spd))} ${Math.round(w.temp)}°</div>` }) }).addTo(wind));
+      html:`<div class="wind"><div style="transform:rotate(${+w.dir}deg)">${icon('down', 18)}</div>${esc(U.spd(w.spd))} ${Math.round(w.temp)}°</div>` }) }).addTo(wind));
   }
   async function airWind() {
     const hex = selected, p = planes.get(hex);
@@ -53,23 +48,27 @@
     const el = e.popup.getElement()?.querySelector('.apop'); if (!el) return;
     const code = el.querySelector('.cd').textContent.split(' · ')[0];
     if (!/^[A-Z]{4}$/.test(code)) return;
-    const m = await window.api.wxMetar(code), d = document.createElement('div'); d.className = 'ty';
-    const col = { VFR:'#2ee6a6', MVFR:'#38bdf8', IFR:'#ff7b7b', LIFR:'#e58cff' }[m?.cat];
-    d.innerHTML = m ? `${col ? `<b style="color:${col}">● ${esc(m.cat)}</b><br>` : ''}${esc(m.metar)}${m.taf ? `<br><br>${esc(m.taf)}` : ''}` : tx('METAR non disponibile', 'No METAR available');
-    d.style.cssText = 'margin-top:8px;max-height:140px;overflow:auto;max-width:260px';
+    const m = await window.api.wxMetar(code), d = document.createElement('div'); d.className = 'metar';
+    const cat = ['VFR', 'MVFR', 'IFR', 'LIFR'].includes(m?.cat) ? m.cat : '';
+    d.innerHTML = m ? `${cat ? `<b class="cat ${cat}">${cat}</b> ` : ''}${esc(m.metar)}${m.taf ? `<br><br>${esc(m.taf)}` : ''}` : tx('METAR non disponibile', 'No METAR available');
     el.appendChild(d);
+    // il fumetto si è allungato: la mappa scorre quanto basta perché non finisca sotto comandi e scheda
+    const r = e.popup.getElement().getBoundingClientRect(), pad = insets(), W = map.getSize().x;
+    const dx = r.right > W - pad.r - 12 ? r.right - (W - pad.r - 12) : Math.min(0, r.left - pad.l - 12), dy = Math.min(0, r.top - 62);
+    if (dx || dy) map.panBy([dx, dy]);
   });
   function labels() {
-    const s = box.querySelectorAll('span');
-    s[0].textContent = tx('Pioggia', 'Rain'); s[1].textContent = 'SIGMET'; s[2].textContent = tx('Venti in quota', 'Winds aloft');
-    note.textContent = [rain && `Radar ${new Date(frame * 1000).toLocaleTimeString(LOCALE(), { hour:'2-digit', minute:'2-digit' })} · RainViewer`,
-      'Meteo: Open-Meteo.com (CC BY 4.0), aviationweather.gov. ' + tx('Non per uso operativo.', 'Not for operational use.')].filter(Boolean).join(' · ');
+    note.textContent = [rain && `Radar ${new Date(frame * 1000).toLocaleTimeString(LOCALE(), { hour:'2-digit', minute:'2-digit' })}, RainViewer`,
+      'Open-Meteo.com (CC BY 4.0), aviationweather.gov. ' + tx('Non per uso operativo.', 'Not for operational use.')].filter(Boolean).join(' · ');
+    $('wxLv').hidden = !$('wxWind').checked;
+    for (const o of $('wxLv').options) o.textContent = U.elevFt(+o.value);
   }
   const save = () => store.set('wx', { rain:$('wxRain').checked, sig:$('wxSig').checked, wind:$('wxWind').checked, lv:$('wxLv').value });
   $('wxRain').checked = !!saved.rain; $('wxSig').checked = !!saved.sig; $('wxWind').checked = !!saved.wind; $('wxLv').value = saved.lv || '34000';
   $('wxRain').onchange = () => { save(); drawRain().then(labels); };
   $('wxSig').onchange = () => { save(); drawSig(); };
-  $('wxWind').onchange = $('wxLv').onchange = () => { save(); drawWind(); };
+  $('wxWind').onchange = $('wxLv').onchange = () => { save(); labels(); drawWind(); };
+  document.addEventListener('squawk:lang', labels);
   let t0, last;
   map.on('moveend', () => { clearTimeout(t0); t0 = setTimeout(drawWind, 900); });
   setInterval(() => { labels(); if (selected !== last) { last = selected; air.textContent = ''; airWind(); } }, 1000);

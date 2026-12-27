@@ -1,0 +1,134 @@
+/* Squawk - le strip di carta: nella rastrelliera, in cima alla scheda e nei foglietti degli elenchi.
+   Quattro caselle stampate: volo, tipo, quota, velocità. Il bordo a sinistra (--cap) è il colore della quota. */
+.rack { display:flex; flex-direction:column; background:var(--rack); color:var(--rack-text); }
+.seg { display:flex; gap:2px; padding:10px 12px 4px; }
+.seg button { flex:1; min-height:28px; padding:2px 6px; border-radius:var(--r); font-size:12px; transition:background-color .15s, color .15s; }
+.seg button b { font-family:var(--mono); }
+.seg button:hover { background:var(--rack-2); }
+.seg button.on { background:var(--solid); color:var(--on-solid); }
+#narrow:not(:empty) { padding:6px 12px 2px; }
+#narrow .chip { background:var(--hi); border-color:var(--hi); color:var(--ink); }
+
+/* colonne: le stesse della strip */
+.strip, .cols { display:grid; grid-template-columns:8px minmax(0,1fr) 58px 86px 56px; }
+.cols { margin:0 26px 0 12px; padding-bottom:3px; }
+.cols button { display:flex; align-items:center; gap:3px; min-width:0; height:24px; padding:0 9px; font-size:11.5px; white-space:nowrap; }
+.cols button:first-child { grid-column:2; }
+.cols button:nth-child(2) { justify-content:center; padding:0; }
+.cols button:hover { text-decoration:underline; text-underline-offset:3px; }
+.cols button.on { font-weight:700; color:var(--text); }
+
+.rack-scroll { flex:1; min-height:0; overflow:hidden auto; padding:2px 14px 14px 12px; }
+#list { position:relative; }
+.rack-note { padding:12px 4px 4px; font-size:12px; }
+.rack-note:empty { display:none; }
+
+.strip { position:relative; grid-template-rows:46px; align-items:stretch; padding:0; width:100%; height:46px; margin-bottom:3px; border-radius:2px; overflow:hidden; background:var(--paper); color:var(--ink); text-align:left; box-shadow:0 1px 0 var(--rack-2); transition:transform .3s var(--out), background-color .2s, box-shadow .2s; }
+.cap { background:var(--cap); transition:background-color .6s; }
+.strip .cel { display:flex; flex-direction:column; justify-content:center; gap:1px; min-width:0; padding:0 8px; }
+.strip .cel + .cel { border-left:1px solid var(--print); }
+.strip b { font:700 15px/1.25 var(--mono); white-space:nowrap; }
+.strip small { min-height:14px; font-size:11px; line-height:14px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.strip .f b { align-self:flex-start; display:flex; align-items:center; gap:7px; max-width:100%; margin-left:-4px; padding:0 4px; }
+.strip .f small.rt { font:700 11px/14px var(--mono); color:var(--ink); }
+.strip .k { align-items:center; padding:0 2px; }
+.strip .k .o { stroke:none; }
+.strip .k small, .strip .q small, .strip .v small { font-family:var(--mono); }
+.strip .q b { display:flex; align-items:center; gap:3px; margin-left:-1px; font-family:var(--font); font-variant-numeric:tabular-nums; }   /* nel mono il punto delle migliaia stacca le cifre */
+.strip .q s { font-family:var(--font); }
+.strip .ic { stroke-width:2.6; }
+.strip em { font:400 13px var(--font); color:var(--ink-2); }
+
+/* quota precedente, cancellata con la penna blu */
+.strip s, .cel.big s { position:relative; text-decoration:none; }
+.strip s::after, .cel.big s::after { content:""; position:absolute; left:-3px; right:-3px; top:50%; height:1.8px; border-radius:2px; background:var(--pen); transform:rotate(-5deg); transform-origin:left; animation:strike .38s .3s var(--out) both; }
+
+.strip:hover, .strip.hov { transform:translateX(4px); }
+.strip:active { transform:translateX(2px); }
+/* la strip dell'aereo aperto sporge dalla fila e ha il volo evidenziato */
+.strip.on { transform:translateX(12px); box-shadow:0 2px 8px rgba(0,0,0,.32); z-index:1; }
+.strip.on .f b { background:var(--hi); }
+.strip.sos { background:#f7cfc8; }
+.strip.sos .f b { background:#b3261b; color:#fff; }
+.strip:focus-visible { outline-offset:-3px; outline-color:var(--ink); }
+.strip:disabled { cursor:default; transform:none; }
+#world { display:grid; gap:3px; }
+#world:not(:empty) { margin-top:10px; }
+#demo { padding:14px 26px 11px 14px; border-radius:var(--r); }
+
+/* ---------- strip grande in cima alla scheda: sporge a sinistra come una strip tirata fuori ---------- */
+#live { position:relative; z-index:1; flex:none; margin-left:-12px; padding:13px 14px 0 30px; border-radius:2px 2px 0 0; background:var(--paper); color:var(--ink); box-shadow:var(--lift); transition:opacity .3s; }
+#live > .cap { position:absolute; inset:0 auto 0 0; width:14px; border-radius:2px 0 0 0; }
+#live .ibtn { position:absolute; right:7px; top:8px; color:var(--ink-2); }
+#live .ibtn:hover { background:var(--paper-2); color:var(--ink); }
+#live.lost .l-cells b, #live.lost #lCs { color:var(--ink-2); }
+#live.lost > .cap { background:var(--ink-2); }
+#live.lost #lWho { color:#a82117; }
+#lCs { display:flex; align-items:center; gap:14px; min-height:38px; padding-right:34px; font:700 30px/1.15 var(--mono); user-select:text; }
+#lCs span:first-child { position:relative; isolation:isolate; }
+#lCs span:first-child::before { content:""; position:absolute; z-index:-1; inset:3px -7px 1px; background:var(--hi); transform:rotate(-.7deg); transform-origin:left; animation:swipe .42s .16s var(--out) both; }
+#lWho { font-size:12.5px; color:var(--ink-2); }
+#lSos:not(:empty) { display:flex; align-items:center; gap:8px; margin:8px 0 0; padding:7px 10px; border-radius:2px; background:#b3261b; color:#fff; font-weight:700; }
+
+#lRoute { display:grid; grid-template-columns:auto minmax(60px,1fr) auto; align-items:center; gap:0 14px; margin-top:12px; min-height:46px; }
+.r-wait { grid-column:1 / -1; font-size:12px; color:var(--ink-2); }
+.r-ap { display:grid; max-width:112px; }
+.r-ap b { font:700 21px/1.15 var(--mono); }
+.r-ap span { font-size:11.5px; line-height:1.3; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.r-ap.to { text-align:right; justify-items:end; }
+.r-ap.to span { max-width:100%; }
+.r-line { position:relative; height:22px; align-self:start; margin-top:2px; }
+.r-line i { position:absolute; left:0; right:0; top:10px; height:0; border-top:2px dotted var(--ink-2); }
+.r-line::before { content:""; position:absolute; left:0; top:10px; width:calc(var(--at) * 100%); height:2px; background:var(--ink); transition:width 1s linear; }
+.r-line svg { position:absolute; left:calc(var(--at) * 100%); top:0; margin-left:-11px; transform:rotate(90deg); transition:left 1s linear; }
+.r-line svg .o { stroke:var(--paper); stroke-width:1.6; }
+.guess .r-line::before, .guess .r-line svg { display:none; }     /* senza destinazione non si sa a che punto è */
+.r-left { grid-column:1 / -1; padding-top:5px; font-size:12px; }
+.r-left:empty { display:none; }
+
+.l-cells { display:grid; grid-template-columns:1.35fr 1fr 1fr; margin:12px -14px 0 -16px; border-top:1px solid var(--print); }
+.l-cells .cel { display:grid; align-content:center; gap:1px; min-height:50px; padding:6px 10px; border-left:1px solid var(--print); }
+.l-cells .cel:nth-child(n+4) { border-top:1px solid var(--print); }
+.l-cells .cel.big { grid-row:span 2; padding-left:16px; border-left:0; }
+.l-cells i { font-style:normal; font-size:11.5px; color:var(--ink-2); }
+.l-cells b { display:flex; align-items:baseline; gap:4px; font:700 15.5px/1.3 var(--font); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.l-cells .ic { align-self:center; stroke-width:2.6; }
+.l-cells u { text-decoration:none; font-size:11.5px; font-weight:400; color:var(--ink-2); }
+.cel.big b { font:700 27px/1.2 var(--font); font-variant-numeric:tabular-nums; }
+.cel.big em { font:700 19px var(--font); }
+.cel.big small { font:14px/1.4 var(--font); color:var(--ink-2); min-height:20px; }
+#lNeedle { align-self:center; fill:var(--ink); transition:transform .7s var(--out); }
+
+/* ---------- foglietti: tabellone, voli precedenti, avvistamenti, sopra di me ---------- */
+.stack, .slips { display:grid; gap:3px; }
+.stack:empty { display:none; }
+.slip { --good:#17653d; --warn:#7a4700; --bad:#a82117; position:relative; display:flex; align-items:center; gap:10px; width:100%; min-height:42px; padding:5px 10px 5px 14px; border-radius:2px; background:var(--paper); color:var(--ink); text-align:left; overflow:hidden; transition:transform .25s var(--out); }
+[data-theme=light] .slip { box-shadow:0 0 0 1px var(--line); }
+.slip::before { content:""; position:absolute; inset:0 auto 0 0; width:5px; background:var(--cap, var(--paper-2)); }
+button.slip:hover { transform:translateX(3px); }
+button.slip.on { background:var(--hi); }
+.slip:focus-visible { outline-color:var(--ink); outline-offset:-3px; }
+.slip img { width:58px; height:36px; object-fit:cover; border-radius:2px; }
+.slip b { font-weight:700; }
+.slip small { display:block; font-size:11.5px; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.s-t { flex:none; font:12px/1.35 var(--mono); }
+.s-t b { font-size:13.5px; }
+.s-d { display:grid; color:var(--ink-2); } .s-d .ic { stroke-width:2.4; }
+.s-w { flex:1; min-width:0; }
+.s-w b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.s-s { flex:none; display:grid; justify-items:end; font-size:11.5px; }
+
+/* profilo del volo, stampato su carta */
+.chart { display:block; width:100%; height:auto; border-radius:2px; background:var(--paper); }
+.chart .area { fill:var(--paper-2); }
+.chart line { stroke-width:2.6; stroke-linecap:round; }
+.chart .spd { fill:none; stroke:var(--ink-2); stroke-width:1.3; stroke-dasharray:3 3; }
+.axis, .keys { display:flex; justify-content:space-between; gap:12px; font-size:11.5px; color:var(--text-2); }
+.axis { margin-top:-6px; font-family:var(--mono); }
+.keys { justify-content:flex-start; flex-wrap:wrap; gap:4px 16px; }
+.keys span { display:inline-flex; align-items:center; gap:6px; }
+.keys i { width:16px; height:0; border-top:3px solid var(--text); }
+.keys .k-spd { border-top:2px dashed var(--text-2); }
+
+@keyframes strike { from { transform:rotate(-5deg) scaleX(0); } }
+@keyframes swipe { from { transform:rotate(-.7deg) scaleX(0); } }

@@ -3,24 +3,19 @@
   const tx = (it, en) => LANG === 'it' ? it : en;
   const cfg = { src:'opensky', url:'', watch:[], home:null, radius:10, ...store.get('follow', {}) };
   const save = () => store.set('follow', cfg);
-  const add = (title, html) => { const s = document.createElement('div'); s.className = 'drw-sec'; s.innerHTML = `<h4>${title}</h4>${html}`; document.querySelector('.drw-body').append(s); };
-  add(tx('Fonte delle posizioni', 'Position source'), `<select id="fSrc"><option value="opensky">OpenSky</option><option value="adsblol">adsb.lol</option><option value="airplanes">airplanes.live</option><option value="local">${tx('Mio ricevitore', 'My receiver')}</option></select>
-    <input id="fUrl" type="text" placeholder="http://192.168.1.10/tar1090/data/aircraft.json" style="margin-top:8px"><div class="note">${tx('Fonti comunitarie: uso non commerciale, raggio massimo 463 km. adsb.lol: dati ODbL.', 'Community sources: non-commercial use, 463 km maximum radius. adsb.lol: ODbL data.')}</div>`);
-  add(tx('Aerei da seguire', 'Watchlist'), `<div class="fld"><input id="fTok" type="text" placeholder="${tx('Volo, matricola o sigla (RYR)', 'Flight, registration or code (RYR)')}"><button class="btn" id="fAdd">${tx('Aggiungi', 'Add')}</button></div><div id="fList"></div>
-    <div class="note">${tx('Avvisi solo ad app aperta. Le sigle di compagnia valgono per la mappa e la tua zona. Le emergenze 7500, 7600, 7700 sono sempre segnalate.', 'Alerts only while the app is open. Airline codes cover the map and your area. 7500, 7600, 7700 always alert.')}</div>`);
-  add(tx('Sopra di me', 'Above me'), `<button class="btn" id="fHome">${tx('Casa = centro della mappa', 'Home = map centre')}</button> <button class="btn" id="fOff">${tx('Spegni', 'Off')}</button>
-    <select id="fRad" style="margin-top:8px">${[5,10,20,50].map(r => `<option value="${r}">${r} km</option>`).join('')}</select><div id="fNear" class="note"></div>`);
-
   const source = () => { cfg.src = $('fSrc').value; cfg.url = $('fUrl').value.trim(); $('fUrl').hidden = cfg.src !== 'local'; save(); window.api.setSource({ type:cfg.src, url:cfg.url }); };
   $('fSrc').value = cfg.src; $('fUrl').value = cfg.url; $('fSrc').onchange = $('fUrl').onchange = source; source();
 
-  const list = () => { $('fList').innerHTML = cfg.watch.map(w => `<button class="btn sm" data-w="${esc(w)}" title="${tx('Rimuovi', 'Remove')}" style="margin:8px 6px 0 0">${esc(w)} ✕</button>`).join(''); };
-  $('fList').onclick = e => { const w = e.target.dataset.w; if (w) { cfg.watch = cfg.watch.filter(x => x !== w); save(); list(); } };
-  $('fAdd').onclick = () => { const w = $('fTok').value.toUpperCase().replace(/[^A-Z0-9-]/g, ''); if (w.length >= 3 && !cfg.watch.includes(w)) { cfg.watch.push(w); save(); list(); } $('fTok').value = ''; };
+  const list = () => { $('fList').innerHTML = cfg.watch.map(w => `<button class="chip" data-w="${esc(w)}" title="${tx('Rimuovi', 'Remove')}">${esc(w)}${icon('close', 12)}</button>`).join(''); };
+  $('fList').onclick = e => { const w = e.target.closest('[data-w]')?.dataset.w; if (w) { cfg.watch = cfg.watch.filter(x => x !== w); save(); list(); } };
+  const watch = raw => { const w = raw.toUpperCase().replace(/[^A-Z0-9-]/g, ''); if (w.length >= 3 && !cfg.watch.includes(w)) { cfg.watch.push(w); save(); list(); } };
+  $('fAdd').onclick = () => { watch($('fTok').value); $('fTok').value = ''; };
+  document.addEventListener('squawk:watch', e => watch(e.detail));       // dal pulsante nella scheda del volo
+  document.addEventListener('squawk:lang', list);
   $('fTok').onkeydown = e => { if (e.key === 'Enter') $('fAdd').click(); };
   list();
 
-  const ring = L.circle([0, 0], { color:'#2ee6a6', weight:1, fillOpacity:.04, interactive:false });
+  const ring = L.circle([0, 0], { className:'home', weight:1.5, fillOpacity:.06, interactive:false });
   const showRing = () => cfg.home ? ring.setLatLng(cfg.home).setRadius(cfg.radius * 1000).addTo(map) : ring.remove();
   $('fRad').value = cfg.radius;
   $('fRad').onchange = () => { cfg.radius = +$('fRad').value; save(); showRing(); };
@@ -49,7 +44,7 @@
     res.forEach(check);
     for (const a of here) if (!inside.has(a.hex)) notify(tx('Sopra di te', 'Above you'), a, `${nf(a.d, 1)} km ${a.dir}, ${U.alt(a.alt)}`);
     inside.clear(); here.forEach(a => inside.add(a.hex));
-    $('fNear').innerHTML = here.map(a => `<div class="arow" data-hex="${esc(a.hex)}"><div class="wh"><b>${esc(a.cs || a.reg || a.hex)}</b><span class="cy">${esc([a.type, U.alt(a.alt)].filter(Boolean).join(' · '))}</span></div>${esc(nf(a.d, 1))} km ${a.dir}</div>`).join('') || tx('Nessun aereo sopra di te', 'No aircraft above you');
+    $('fNear').innerHTML = here.map(a => `<button class="slip" data-hex="${esc(a.hex)}" style="--cap:${altColor(a.alt, false, 'deep')}"><span class="s-w"><b>${esc(a.cs || a.reg || a.hex)}</b><small>${esc([a.type, U.alt(a.alt)].filter(Boolean).join(' · '))}</small></span><span class="s-s">${esc(nf(a.d, 1))} km ${a.dir}</span></button>`).join('') || `<p class="note">${tx('Nessun aereo sopra di te', 'No aircraft above you')}</p>`;
   }
   $('fNear').onclick = e => { const h = e.target.closest('[data-hex]')?.dataset.hex; if (h && planes.has(h)) select(h, true); };
   setInterval(overhead, 10000);

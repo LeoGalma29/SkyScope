@@ -6,167 +6,292 @@
 <title>Squawk</title>
 <link rel="stylesheet" href="node_modules/leaflet/dist/leaflet.css">
 <link rel="stylesheet" href="node_modules/maplibre-gl/dist/maplibre-gl.css">
+<link rel="stylesheet" href="renderer/tokens.css">
 <link rel="stylesheet" href="renderer/style.css">
+<link rel="stylesheet" href="renderer/strips.css">
 <link rel="stylesheet" href="renderer/scrollbar.css">
 <link rel="stylesheet" href="renderer/airlines.css">
-<link rel="stylesheet" href="renderer/ui.css">
 </head>
-<body class="labels zl">
-<div id="app">
-  <aside>
-    <div class="sec">
-      <div class="hdrow"><h1><img src="assets/icon.svg" alt="" class="logo">Squ<span>awk</span></h1><button class="ibtn" id="openSettings" data-i18n-title="settings">⚙</button></div>
-      <div class="sub" data-i18n="subtitle"></div>
-      <div class="chips"><div class="chip"><b id="cAir">0</b><span data-i18n="inAir"></span></div><div class="chip"><b id="cGnd">0</b><span data-i18n="onGround"></span></div></div>
-    </div>
-    <div class="sec">
-      <input id="q" type="text" data-i18n-ph="searchPh">
-      <div class="grid2">
-        <label class="tg"><input type="checkbox" id="tGround"> <span data-i18n="hideGround"></span></label>
-        <label class="tg"><input type="checkbox" id="tLabels"> <span data-i18n="labels"></span></label>
-        <label class="tg"><input type="checkbox" id="tTrail"> <span data-i18n="trail"></span></label>
-        <label class="tg"><input type="checkbox" id="tAirports"> <span data-i18n="airports"></span></label>
-      </div>
-      <div class="stack">
-        <select id="iv" data-i18n-title="ivTitle">
-          <option value="10" data-i18n="every" data-n="10"></option><option value="15" data-i18n="every" data-n="15"></option>
-          <option value="30" data-i18n="every" data-n="30"></option><option value="60" data-i18n="every" data-n="60"></option>
-        </select>
-        <select id="sv" data-i18n-title="svTitle">
-          <option value="max" data-i18n="svMax"></option>
-          <option value="bal" data-i18n="svBal"></option>
-          <option value="off" data-i18n="svOff"></option>
-        </select>
-      </div>
-      <div class="bar"><i id="bar"></i></div>
-      <div id="cd"><span id="cdt">—</span><span id="upd">—</span></div>
-      <div id="err"></div>
-      <div id="lim" class="note w"></div>
-      <div id="thin" class="note"></div>
-      <div id="cr" class="note"></div>
-      <div class="kb" data-i18n-html="kbHelpHtml"></div>
-    </div>
-    <div id="list"></div>
-    <div class="foot" data-i18n="foot"></div>
-  </aside>
-  <div id="mapwrap">
-    <div id="map"></div>
-    <div id="hud"><span class="dot" id="dot"></span><b id="hudt">LIVE</b></div>
-    <div id="legend"><span id="legT"></span><div class="g"></div><div class="l" id="legL"></div>
-      <div class="cats" id="catlegend"></div>
-    </div>
-    <div id="card" hidden><button id="close" data-i18n-title="close">✕</button><div id="live"></div><div id="info"></div><div id="past"></div></div>
-  </div>
-</div>
+<body class="labels zl tone-dark">
 
-<div class="ovl" id="settings" hidden>
-  <div class="modal" role="dialog" aria-modal="true">
-    <div class="mh"><b data-i18n="settings"></b><button class="ibtn" id="closeSettings" data-i18n-title="close">✕</button></div>
-    <div class="tabs">
-      <button class="tabb on" data-tab="general" data-i18n="tabGeneral"></button>
-      <button class="tabb" data-tab="keys" data-i18n="tabKeys"></button>
-      <button class="tabb" data-tab="airport" data-i18n="tabAirport"></button>
-      <button class="tabb" data-tab="credits" data-i18n="tabCredits"></button>
-    </div>
-    <div class="mb">
-      <div class="pane" data-pane="general">
-        <h4 data-i18n="genLang"></h4>
-        <select id="gLang"><option value="auto" data-i18n="langAuto"></option><option value="it">Italiano</option><option value="en">English</option></select>
-        <h4 data-i18n="genUnits"></h4>
-        <select id="gUnits"><option value="avi" data-i18n="unitsAvi"></option><option value="metric" data-i18n="unitsMetric"></option></select>
-        <h4 data-i18n="genLabels"></h4>
-        <select id="gLabelMode"><option value="callsign" data-i18n="lmCall"></option><option value="logo" data-i18n="lmLogo"></option></select>
-        <p class="note" data-i18n="lmNote"></p>
-        <h4 data-i18n="genMap"></h4>
-        <div class="seg" id="gMap">
-          <button data-map="dark"><span class="sw sw-dark"></span><span data-i18n="mapDark"></span></button>
-          <button data-map="light"><span class="sw sw-light"></span><span data-i18n="mapLight"></span></button>
-          <button data-map="sat"><span class="sw sw-sat"></span><span data-i18n="mapSat"></span></button>
+<main id="mapwrap">
+  <div id="map"></div>
+
+  <!-- rastrelliera: ricerca sempre in vista, il resto si chiude -->
+  <aside id="bay">
+    <header class="bay-top">
+      <img src="assets/icon.svg" alt="" class="logo">
+      <h1>Squawk</h1>
+      <label class="search"><span data-icon="search"></span><input id="q" type="text" data-i18n-ph="searchPh" data-i18n-label="searchPh" autocomplete="off" spellcheck="false"><kbd>Ctrl F</kbd></label>
+      <button class="ibtn" id="bayToggle" data-icon="fold" aria-controls="bayFold" aria-expanded="true"></button>
+    </header>
+    <div id="bayFold">
+      <nav class="tabs" id="bayTabs" role="tablist">
+        <button role="tab" data-tab="flights" data-i18n="tFlights"></button>
+        <button role="tab" data-tab="board" data-i18n="tBoard"></button>
+        <button role="tab" data-tab="map" data-i18n="tMap"></button>
+        <button role="tab" data-tab="filters" data-i18n="tFilters"></button>
+        <button role="tab" data-tab="alerts" data-i18n="tAlerts"></button>
+        <button role="tab" data-tab="log" data-i18n="tLog"></button>
+      </nav>
+
+      <section class="rack" data-bay="flights">
+        <div class="seg" id="segs">
+          <button data-seg="all"><span data-i18n="segAll"></span> <b id="nAll">0</b></button>
+          <button data-seg="air"><span data-i18n="inAir"></span> <b id="cAir">0</b></button>
+          <button data-seg="gnd"><span data-i18n="onGround"></span> <b id="cGnd">0</b></button>
         </div>
-        <p class="note" data-i18n="mapNote"></p>
-        <h4 data-i18n="genAirports"></h4>
-        <label class="tg"><input type="checkbox" id="gAirports"> <span data-i18n="genAirports"></span></label>
-        <p class="note" data-i18n="airportsNote"></p>
-        <p style="margin-top:14px"><button class="btn sm" id="gWelcome" data-i18n="showWelcome"></button></p>
-      </div>
-      <div class="pane" data-pane="keys" hidden>
-        <h4>OpenSky Network <span class="badge" id="osBadge"></span></h4>
-        <p data-i18n-html="osIntroHtml"></p>
-        <div class="stack">
-          <input id="osId" type="text" data-i18n-ph="osIdPh" autocomplete="off" spellcheck="false">
-          <div class="fld" style="margin-top:0"><input id="osSecret" type="password" autocomplete="off"><button class="btn" id="saveOs" data-i18n="saveOs"></button></div>
+        <div id="narrow"></div>
+        <div class="cols" id="cols">
+          <button data-sort="cs"><span data-i18n="colFlight"></span></button>
+          <button data-sort="ty"><span data-i18n="colType"></span></button>
+          <button data-sort="alt"><span id="colAlt"></span></button>
+          <button data-sort="spd"><span id="colSpd"></span></button>
         </div>
-        <p id="osState" style="margin-top:6px"></p>
-        <h4>AeroDataBox (RapidAPI)</h4>
-        <p data-i18n="adbIntro"></p>
-        <div class="fld"><input id="key" type="password" data-i18n-ph="keyPh" autocomplete="off"><button class="btn" id="savekey" data-i18n="save"></button></div>
-        <p id="keystate" style="margin-top:6px"></p>
-        <h4>Flight Plan Database</h4>
-        <p data-i18n-html="fpIntroHtml"></p>
-        <div class="fld"><input id="fpKey" type="password" data-i18n-ph="keyPh" autocomplete="off"><button class="btn" id="saveFp" data-i18n="save"></button></div>
-        <p id="fpState" style="margin-top:6px"></p>
-        <p id="encState" class="note"></p>
-      </div>
-      <div class="pane" data-pane="airport" hidden>
-        <h4 data-i18n="apTitle"></h4>
-        <p data-i18n="apIntro"></p>
+        <div class="rack-scroll">
+          <div id="list"></div>
+          <div id="more" class="rack-note"></div>
+          <div id="world"></div>
+        </div>
+      </section>
+
+      <section class="pad" data-bay="board" hidden>
+        <p class="note" data-i18n="apIntro"></p>
         <div class="fld">
-          <input id="apCode" type="text" data-i18n-ph="apCodePh" style="text-transform:uppercase">
-          <select id="apDir"><option value="both" data-i18n="apAll"></option><option value="dep" data-i18n="apDep"></option><option value="arr" data-i18n="apArr"></option></select>
-          <select id="apWin"><option value="0,180" data-i18n="apW3"></option><option value="0,360" data-i18n="apW6"></option><option value="-60,660" selected data-i18n="apW10"></option></select>
-          <button class="btn" id="apGo" data-i18n="search"></button>
+          <input id="apCode" type="text" data-i18n-ph="apCodePh" data-i18n-label="apCodePh" autocomplete="off" spellcheck="false">
+          <button class="btn primary" id="apGo" data-i18n="apGo"></button>
         </div>
-        <div id="apMsg" class="note" style="margin-top:8px"></div>
-        <div id="apList"></div>
-      </div>
-      <div class="pane" data-pane="credits" hidden>
-        <h4 data-i18n="crFlight"></h4>
-        <ul><li data-i18n-html="crOpenskyHtml"></li><li data-i18n-html="crAdsbdbHtml"></li><li data-i18n-html="crAdbHtml"></li><li data-i18n-html="crPlanHtml"></li></ul>
-        <h4 data-i18n="crPhotos"></h4>
-        <ul><li data-i18n-html="crPsHtml"></li><li data-i18n-html="crAdHtml"></li></ul>
-        <h4 data-i18n="crMap"></h4>
-        <ul><li data-i18n-html="crOsmHtml"></li><li data-i18n-html="crEoxHtml"></li></ul>
-        <h4 data-i18n="crAirports"></h4>
-        <ul><li data-i18n-html="crOaHtml"></li></ul>
-        <h4 data-i18n="crAirlines"></h4>
-        <ul><li data-i18n-html="crOfHtml"></li><li data-i18n-html="crLogosHtml"></li></ul>
-        <h4 data-i18n="crIcons"></h4>
-        <p data-i18n="crIconsTxt"></p>
-        <h4 data-i18n="crLibs"></h4>
-        <ul><li>Leaflet — BSD-2-Clause</li><li>Electron — MIT</li></ul>
-        <h4 data-i18n="crNote"></h4>
-        <p data-i18n="crNoteTxt"></p>
-      </div>
+        <div class="fld">
+          <select id="apDir" data-i18n-label="apDirLabel"><option value="both" data-i18n="apAll"></option><option value="dep" data-i18n="apDep"></option><option value="arr" data-i18n="apArr"></option></select>
+          <select id="apWin" data-i18n-label="apWinLabel"><option value="0,180" data-i18n="apW3"></option><option value="0,360" data-i18n="apW6"></option><option value="-60,660" selected data-i18n="apW10"></option></select>
+        </div>
+        <div id="apMsg" class="note" role="status"></div>
+        <div id="apList" class="stack"></div>
+      </section>
+
+      <section class="pad" data-bay="map" hidden>
+        <div class="sec">
+          <h3 data-i18n="mapStyle"></h3>
+          <div class="maps" id="gMap">
+            <button data-map="auto"><span class="sw sw-auto"></span><span data-i18n="mapAuto"></span></button>
+            <button data-map="light"><span class="sw sw-light"></span><span data-i18n="mapLight"></span></button>
+            <button data-map="dark"><span class="sw sw-dark"></span><span data-i18n="mapDark"></span></button>
+            <button data-map="sat"><span class="sw sw-sat"></span><span data-i18n="mapSat"></span></button>
+          </div>
+          <p class="note" data-i18n="mapNote"></p>
+        </div>
+        <div class="sec">
+          <h3 data-i18n="onMap"></h3>
+          <label class="tg"><span data-i18n="labels"></span><input type="checkbox" role="switch" id="tLabels"></label>
+          <label class="tg"><span data-i18n="trail"></span><input type="checkbox" role="switch" id="tTrail"></label>
+          <label class="tg"><span data-i18n="airports"></span><input type="checkbox" role="switch" id="tAirports"></label>
+          <label class="tg"><span data-i18n="nightShade"></span><input type="checkbox" role="switch" id="nOn"></label>
+          <p class="note" data-i18n="airportsNote"></p>
+        </div>
+        <div class="sec">
+          <h3 data-i18n="weather"></h3>
+          <label class="tg"><span data-i18n="wxRain"></span><input type="checkbox" role="switch" id="wxRain"></label>
+          <label class="tg"><span data-i18n="wxSigmet"></span><input type="checkbox" role="switch" id="wxSig"></label>
+          <label class="tg"><span data-i18n="wxWinds"></span><input type="checkbox" role="switch" id="wxWind"></label>
+          <select id="wxLv" data-i18n-label="wxLevel"><option value="10000">10.000 ft</option><option value="24000">24.000 ft</option><option value="34000">34.000 ft</option></select>
+          <p class="note" id="wxNote"></p>
+        </div>
+        <div class="sec">
+          <h3 data-i18n="saveMap"></h3>
+          <div class="acts"><button class="btn" id="xShot" data-i18n="xShot"></button><button class="btn" id="xList" data-i18n="xList"></button></div>
+        </div>
+        <div class="sec">
+          <h3 data-i18n="shapes"></h3>
+          <div class="cats" id="catlegend"></div>
+        </div>
+      </section>
+
+      <section class="pad" data-bay="filters" hidden>
+        <div class="sec">
+          <h3 data-i18n="fltTitle"></h3>
+          <label class="lab"><span data-i18n="flType"></span><input id="flType" type="text" data-i18n-ph="flTypePh" autocomplete="off" spellcheck="false"></label>
+          <label class="lab"><span data-i18n="flAir"></span><input id="flAir" type="text" data-i18n-ph="flAirPh" autocomplete="off" spellcheck="false"></label>
+          <label class="lab"><span data-i18n="flAlt"></span><input id="flAlt" type="text" inputmode="numeric" data-i18n-ph="flAltPh" autocomplete="off"></label>
+          <label class="tg"><span data-i18n="flHeli"></span><input type="checkbox" role="switch" id="flHeli"></label>
+          <p class="note" data-i18n="flNote"></p>
+          <div class="acts"><button class="btn" id="flClear" data-i18n="flClear"></button></div>
+        </div>
+        <div class="sec">
+          <h3 data-i18n="flSavedTitle"></h3>
+          <select id="flSaved" data-i18n-label="flSavedTitle"></select>
+          <div class="fld"><input id="flName" type="text" data-i18n-ph="flNamePh" data-i18n-label="flNamePh"><button class="btn" id="flSave" data-i18n="flSave"></button><button class="btn" id="flDel" data-i18n="flDel"></button></div>
+        </div>
+      </section>
+
+      <section class="pad" data-bay="alerts" hidden>
+        <div class="sec">
+          <h3 data-i18n="watchTitle"></h3>
+          <div class="fld"><input id="fTok" type="text" data-i18n-ph="watchPh" data-i18n-label="watchPh" autocomplete="off" spellcheck="false"><button class="btn" id="fAdd" data-i18n="watchAdd"></button></div>
+          <div id="fList" class="chips"></div>
+          <p class="note" data-i18n="watchNote"></p>
+        </div>
+        <div class="sec">
+          <h3 data-i18n="overTitle"></h3>
+          <p class="note" data-i18n="overNote"></p>
+          <div class="fld"><button class="btn" id="fHome" data-i18n="overHome"></button><button class="btn" id="fOff" data-i18n="overOff"></button>
+            <select id="fRad" data-i18n-label="overRadius"><option value="5">5 km</option><option value="10">10 km</option><option value="20">20 km</option><option value="50">50 km</option></select></div>
+          <div id="fNear" class="stack"></div>
+        </div>
+      </section>
+
+      <section class="pad" data-bay="log" hidden>
+        <div class="sec">
+          <h3 data-i18n="diaryTitle"></h3>
+          <p class="note" id="dStats"></p>
+          <div class="acts"><button class="btn" id="dAdd" data-i18n="diaryAdd"></button><button class="btn" id="dCsv" data-i18n="diaryCsv"></button></div>
+          <div id="dList" class="stack"></div>
+        </div>
+      </section>
     </div>
+  </aside>
+
+  <div id="tools">
+    <select id="x3d" data-i18n-label="alt3d" hidden><option value="1" data-i18n="alt3d1"></option><option value="3" selected data-i18n="alt3d3"></option><option value="6" data-i18n="alt3d6"></option></select>
+    <div class="flip" id="viewFlip"><button data-view="2d" class="on">2D</button><button data-view="3d">3D</button></div>
+    <button class="tool" id="openSettings"><span data-icon="sliders"></span><span data-i18n="settings"></span></button>
   </div>
+
+  <button id="back" class="tool" hidden></button>
+
+  <!-- scheda del volo: una strip grande, poi foto, comandi e tre schede -->
+  <article id="card" hidden>
+    <div id="live"></div>
+    <div class="card-scroll">
+      <div id="pic"></div>
+      <div id="acts" class="acts"></div>
+      <nav class="tabs" id="cardTabs" role="tablist">
+        <button role="tab" data-ct="flight" data-i18n="ctFlight"></button>
+        <button role="tab" data-ct="craft" data-i18n="ctCraft"></button>
+        <button role="tab" data-ct="past" data-i18n="ctPast"></button>
+      </nav>
+      <div class="ct" data-pane="flight"><div id="info"></div><div id="prof"></div><div id="airwind" class="note"></div><div id="trackNote" class="note"></div>
+        <div class="export"><span data-i18n="xTrack"></span><button class="btn sm" id="xKml">KML</button><button class="btn sm" id="xGpx">GPX</button><button class="btn sm" id="xCsv">CSV</button></div><div class="note" id="xMsg" role="status"></div></div>
+      <div class="ct" data-pane="craft" hidden><div id="craft"></div></div>
+      <div class="ct" data-pane="past" hidden><div id="past"></div></div>
+    </div>
+  </article>
+</main>
+
+<!-- barra di stato: aggiornamento, crediti e scala delle quote -->
+<footer id="status">
+  <button id="feed" aria-controls="feedPop" aria-expanded="false">
+    <span class="dot" id="dot"></span><b id="hudt"></b><span id="upd"></span><span id="cdt"></span><span class="bar"><i id="bar"></i></span>
+  </button>
+  <span id="crShort"></span>
+  <span id="warnShort" role="status"></span>
+  <div id="bands"><span id="legT"></span><span class="ax">0</span><div id="bandBars"></div><span class="ax" id="bandMax"></span></div>
+</footer>
+
+<div id="feedPop" hidden>
+  <h3 data-i18n="feedTitle"></h3>
+  <label class="lab"><span data-i18n="ivTitle"></span>
+    <select id="iv"><option value="10" data-i18n="every" data-n="10"></option><option value="15" data-i18n="every" data-n="15"></option><option value="30" data-i18n="every" data-n="30"></option><option value="60" data-i18n="every" data-n="60"></option></select></label>
+  <label class="lab"><span data-i18n="svTitle"></span>
+    <select id="sv"><option value="max" data-i18n="svMax"></option><option value="bal" data-i18n="svBal"></option><option value="off" data-i18n="svOff"></option></select></label>
+  <p id="err" class="note bad"></p>
+  <p id="lim" class="note warn"></p>
+  <p id="cr" class="note"></p>
+  <button class="btn" id="feedKeys" data-i18n="feedKeys"></button>
 </div>
 
-<div class="ovl" id="welcome" hidden>
-  <div class="modal welcome" role="dialog" aria-modal="true">
-    <div class="wh-top"><img src="assets/icon.svg" alt="" width="56" height="56"><div><b data-i18n="wTitle"></b>
-      <div class="langpick"><button data-lang="it">Italiano</button><button data-lang="en">English</button></div></div></div>
-    <div class="mb">
-      <p data-i18n="wIntro"></p>
-      <p class="callout" data-i18n-html="wOsHtml"></p>
-      <p data-i18n="wTips"></p>
-      <div class="wbtns"><button class="btn" id="wConnect" data-i18n="wConnect"></button><button class="btn primary" id="wStart" data-i18n="wStart"></button></div>
+<dialog id="settings">
+  <header><h2 data-i18n="settings"></h2><button class="ibtn" id="closeSettings" data-icon="close" data-i18n-title="close"></button></header>
+  <nav class="tabs" id="setTabs" role="tablist">
+    <button role="tab" data-st="general" data-i18n="tabGeneral"></button>
+    <button role="tab" data-st="keys" data-i18n="tabKeys"></button>
+    <button role="tab" data-st="credits" data-i18n="tabCredits"></button>
+  </nav>
+  <div class="dlg">
+    <div data-pane="general">
+      <label class="lab"><span data-i18n="genTheme"></span><select id="gTheme"><option value="auto" data-i18n="themeAuto"></option><option value="light" data-i18n="themeLight"></option><option value="dark" data-i18n="themeDark"></option></select></label>
+      <label class="lab"><span data-i18n="genLang"></span><select id="gLang"><option value="auto" data-i18n="langAuto"></option><option value="it">Italiano</option><option value="en">English</option></select></label>
+      <label class="lab"><span data-i18n="genUnits"></span><select id="gUnits"><option value="avi" data-i18n="unitsAvi"></option><option value="metric" data-i18n="unitsMetric"></option></select></label>
+      <label class="lab"><span data-i18n="genLabels"></span><select id="gLabelMode"><option value="callsign" data-i18n="lmCall"></option><option value="logo" data-i18n="lmLogo"></option></select></label>
+      <p class="note" data-i18n="lmNote"></p>
+      <label class="tg"><span data-i18n="genTray"></span><input type="checkbox" role="switch" id="gTray"></label>
+      <div class="acts"><button class="btn" id="gWelcome" data-i18n="showWelcome"></button></div>
+    </div>
+    <div data-pane="keys" hidden>
+      <h3 data-i18n="srcTitle"></h3>
+      <select id="fSrc" data-i18n-label="srcTitle"><option value="opensky">OpenSky</option><option value="adsblol">adsb.lol</option><option value="airplanes">airplanes.live</option><option value="local" data-i18n="srcLocal"></option></select>
+      <input id="fUrl" type="text" placeholder="http://192.168.1.10/tar1090/data/aircraft.json" data-i18n-label="srcLocal" spellcheck="false">
+      <p class="note" data-i18n="srcNote"></p>
+      <h3>OpenSky Network <span class="badge" id="osBadge"></span></h3>
+      <p data-i18n-html="osIntroHtml"></p>
+      <input id="osId" type="text" data-i18n-ph="osIdPh" data-i18n-label="osIdPh" autocomplete="off" spellcheck="false">
+      <div class="fld"><input id="osSecret" type="password" autocomplete="off" aria-label="Client secret"><button class="btn" id="saveOs" data-i18n="saveOs"></button></div>
+      <p id="osState" class="note" role="status"></p>
+      <h3>AeroDataBox (RapidAPI)</h3>
+      <p data-i18n="adbIntro"></p>
+      <div class="fld"><input id="key" type="password" data-i18n-ph="keyPh" autocomplete="off" aria-label="AeroDataBox"><button class="btn" id="savekey" data-i18n="save"></button></div>
+      <p id="keystate" class="note" role="status"></p>
+      <h3>Flight Plan Database</h3>
+      <p data-i18n-html="fpIntroHtml"></p>
+      <div class="fld"><input id="fpKey" type="password" data-i18n-ph="keyPh" autocomplete="off" aria-label="Flight Plan Database"><button class="btn" id="saveFp" data-i18n="save"></button></div>
+      <p id="fpState" class="note" role="status"></p>
+      <p id="encState" class="note"></p>
+    </div>
+    <div data-pane="credits" class="legal" hidden>
+      <h3 data-i18n="crFlight"></h3>
+      <ul><li data-i18n-html="crOpenskyHtml"></li><li>adsb.lol (ODbL)</li><li data-i18n="crAirLive"></li><li data-i18n-html="crAdsbdbHtml"></li><li data-i18n-html="crAdbHtml"></li><li data-i18n-html="crPlanHtml"></li></ul>
+      <h3 data-i18n="crPhotos"></h3>
+      <ul><li data-i18n-html="crPsHtml"></li><li data-i18n-html="crAdHtml"></li></ul>
+      <h3 data-i18n="crMap"></h3>
+      <ul><li data-i18n-html="crOsmHtml"></li><li data-i18n-html="crEoxHtml"></li><li>OpenFreeMap © OpenMapTiles, data from OpenStreetMap</li><li>Terrain Tiles (Mapzen, AWS Open Data)</li></ul>
+      <h3 data-i18n="weather"></h3>
+      <ul><li>RainViewer (www.rainviewer.com)</li><li>Open-Meteo.com (CC BY 4.0)</li><li>Aviation Weather Center (NOAA/NWS): METAR, TAF, SIGMET</li></ul>
+      <h3 data-i18n="crAirports"></h3>
+      <ul><li data-i18n-html="crOaHtml"></li></ul>
+      <h3 data-i18n="crAirlines"></h3>
+      <ul><li data-i18n-html="crOfHtml"></li><li data-i18n-html="crLogosHtml"></li></ul>
+      <h3 data-i18n="crIcons"></h3>
+      <p data-i18n="crIconsTxt"></p>
+      <h3 data-i18n="crLibs"></h3>
+      <ul><li>Leaflet (BSD-2-Clause)</li><li>MapLibre GL JS (BSD-3-Clause)</li><li>Electron, electron-updater (MIT)</li><li data-i18n="crFont"></li></ul>
+      <h3 data-i18n="crNote"></h3>
+      <p data-i18n="crNoteTxt"></p>
     </div>
   </div>
-</div>
+</dialog>
+
+<dialog id="welcome">
+  <header><img src="assets/icon.svg" alt="" width="44" height="44"><h2 data-i18n="wTitle"></h2><div class="flip langpick"><button data-lang="it">Italiano</button><button data-lang="en">English</button></div></header>
+  <div class="dlg">
+    <p data-i18n="wIntro"></p>
+    <div class="demo rack" id="demo"></div>
+    <dl class="read">
+      <dt data-i18n="wR1"></dt><dd data-i18n="wR1d"></dd>
+      <dt data-i18n="wR2"></dt><dd data-i18n="wR2d"></dd>
+      <dt data-i18n="wR3"></dt><dd data-i18n="wR3d"></dd>
+    </dl>
+    <p data-i18n-html="wOsHtml"></p>
+    <div class="acts end"><button class="btn" id="wConnect" data-i18n="wConnect"></button><button class="btn primary" id="wStart" data-i18n="wStart"></button></div>
+  </div>
+</dialog>
 
 <script src="node_modules/leaflet/dist/leaflet.js"></script>
 <script src="node_modules/maplibre-gl/dist/maplibre-gl.js"></script>
 <script src="renderer/i18n.js"></script>
 <script src="renderer/airlines-data.js"></script>
 <script src="renderer/airlines.js"></script>
+<script src="renderer/icons.js"></script>
 <script src="renderer/app.js"></script>
+<script src="renderer/strips.js"></script>
+<script src="renderer/card.js"></script>
+<script src="renderer/shell.js"></script>
+<script src="renderer/runways.js"></script>
 <script src="renderer/airports.js"></script>
 <script src="renderer/weather.js"></script>
-<script src="renderer/panel.js"></script>
 <script src="renderer/follow.js"></script>
 <script src="renderer/tools.js"></script>
 <script src="renderer/view3d.js"></script>
 <script src="renderer/lock.js"></script>
 <script src="renderer/search.js"></script>
+<script src="renderer/start.js"></script>
 </body>
 </html>

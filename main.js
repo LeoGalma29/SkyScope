@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, net, session, shell, safeStorage, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, nativeTheme, net, session, shell, safeStorage, screen } = require('electron');
 // stessa cartella dati di prima del cambio nome: chiavi, diario e impostazioni restano
 {
   const p = require('path'), base = app.getPath('appData');
@@ -84,10 +84,19 @@ function savedBounds() {
   return visible ? b : { width: b.width, height: b.height };
 }
 
+// ---- tema: 'system' segue Windows; la scelta vale anche per la cornice della finestra ----
+const themeOf = v => ['light', 'dark'].includes(v) ? v : 'system';
+ipcMain.handle('set-theme', (_e, v) => {
+  const c = readCfg(), th = themeOf(v);
+  nativeTheme.themeSource = th;
+  if (c.theme !== th) { c.theme = th; writeCfg(c); }
+});
+
 function createWindow() {
   const b = savedBounds();
+  nativeTheme.themeSource = themeOf(readCfg().theme);
   const win = new BrowserWindow({
-    ...b, minWidth: 900, minHeight: 560, backgroundColor: '#0a0f1c', title: 'Squawk', show: false,
+    ...b, minWidth: 900, minHeight: 560, backgroundColor: nativeTheme.shouldUseDarkColors ? '#101714' : '#dfe6e1', title: 'Squawk', show: false,
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false }
   });

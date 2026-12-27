@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('api', {
   screenshot: (rect) => ipcRenderer.invoke('screenshot', rect),
   oneAircraft: (hex) => ipcRenderer.invoke('one-aircraft', hex),
   search: (terms) => ipcRenderer.invoke('search', terms),
+  setTheme: (v) => ipcRenderer.invoke('set-theme', v),
   setTray: (on, lang) => ipcRenderer.invoke('set-tray', { on, lang }),
   showWindow: () => ipcRenderer.invoke('show-window'),
   wxRadar: () => ipcRenderer.invoke('wx-radar'),

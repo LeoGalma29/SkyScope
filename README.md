@@ -3,36 +3,51 @@
 <h1 align="center">Squawk</h1>
 
 <p align="center">A live flight tracker for Windows, with experimental macOS and Linux builds, built on open ADS-B data.<br>
-Aircraft glide smoothly across the map and are colored by altitude, so you can read the traffic at a glance.</p>
+Every aircraft is a flight progress strip, like the paper ones used in control towers: the colored edge is its altitude, on the strip and on the map.</p>
 
 ![Squawk main window](docs/screenshot-map.png)
 
+## How to read a strip
+
+- **The colored edge** is the altitude, from orange near the ground to purple at cruise. Aircraft on the map use the same color.
+- **The struck-out number** is the previous altitude, crossed out in pen when the aircraft climbs or descends.
+- **The strip that sticks out** is the open flight, with its photo, route and data in the card on the right.
+- **Red strips at the top** are aircraft sending an emergency squawk (7500, 7600, 7700).
+
 ## Features
 
+- **Map first** – the map fills the window. The panel on the left folds down to the search box with <kbd>Ctrl</kbd>+<kbd>B</kbd>, the flight card opens only when you need it.
+- **Light and dark** – follows the Windows theme, or force one in Settings. The map background can follow it too.
+- **Sortable strips** – sort by flight, type, altitude or speed, and show all aircraft, only those airborne or only those on the ground.
+- **Altitude scale** – the bar chart at the bottom right counts the aircraft in each 5,000 ft band. Click a band to see only those.
 - **Live map** – aircraft move smoothly between updates, with callsign labels and silhouettes by aircraft type (airliner, regional, business jet, turboprop, helicopter, glider…).
 - **Full flight path** – select a flight to see its whole route since takeoff, colored by altitude, not just the part since you opened the app. *Whole route* zooms the map to fit it.
 - **Follow mode** – keep the selected aircraft centered while it flies.
-- **Flight card** – altitude, speed, heading, vertical rate, squawk (with a warning for emergency codes), country of registration, photos with photographer credits, aircraft type, registration, operator and age.
+- **Flight card** – route with progress, distance and time to go, altitude, speed, heading, vertical rate, squawk (with a warning for emergency codes), country of registration, photos with photographer credits, aircraft type, registration, operator and age.
 - **Route and times** – origin and destination, checked against where the aircraft actually took off and where it is heading (route databases are often out of date), plus scheduled and actual or estimated times with the delay in minutes (needs a free AeroDataBox key).
-- **Airports on the map** – about 73,000 airports, heliports and seaplane bases worldwide, shown by zoom level. Click one for its details and a departures/arrivals board.
+- **Airports on the map** – about 73,000 airports, heliports and seaplane bases worldwide, with chart-style symbols shown by zoom level. Click one for its details and a departures/arrivals board.
 - **Three map styles** – dark, light and cloud-free satellite imagery.
 - **English and Italian** – follows the Windows language, switchable in Settings.
 - **Aviation or metric units** – feet and knots, or metres and km/h.
-- **Built to save credits** – limit the queried area and the number of aircraft shown when zoomed out. The sidebar shows how many OpenSky credits you have left today.
+- **Built to save credits** – limit the queried area and the number of aircraft shown when zoomed out. The status bar shows how many OpenSky credits you have left today.
 - **Search worldwide** – find an aircraft by flight number, callsign, registration or hex code, even outside the visible area.
 - **Weather** – rain radar, winds aloft at three altitudes, METAR and TAF in airport popups, SIGMET areas, and a headwind or tailwind estimate for the selected flight.
 - **3D view** – satellite map with terrain, all aircraft at altitude and the selected flight’s path as a 3D ribbon; true or exaggerated altitude.
-- **Follow anywhere** – the followed aircraft keeps updating when you look elsewhere, in 2D and 3D.
+- **The open flight stays** – its position and full route remain on the map even when it leaves the queried area, for example after *Whole route*, in 2D and 3D.
 - **More position sources** – OpenSky, adsb.lol, airplanes.live or your own ADS-B receiver.
 - **Alerts** – watch flights, registrations or airlines, get emergency squawk warnings and see what is flying above your home.
 - **Tray mode** – optionally keep running when the window is closed.
 - **Flight profile, filters and export** – altitude and speed chart, saved filters, KML/GPX/CSV export and map screenshots.
 - **Sighting log and night shadow** – keep a record of the aircraft you have seen and show day and night on the map.
-- **Keyboard** – <kbd>Ctrl</kbd>+<kbd>F</kbd> to search, <kbd>Enter</kbd> to open the first result, <kbd>Esc</kbd> to close the card.
+- **Keyboard** – <kbd>Ctrl</kbd>+<kbd>F</kbd> to search, <kbd>Enter</kbd> to open the first result, arrow keys to move through the strips, <kbd>Esc</kbd> to close the card.
 
-| Settings | Satellite map |
+| Dark theme | 3D view |
 | --- | --- |
-| ![Settings](docs/screenshot-settings.png) | ![Satellite map](docs/screenshot-satellite.png) |
+| ![Dark theme](docs/screenshot-dark.png) | ![3D view](docs/screenshot-3d.png) |
+
+| Satellite map | Settings |
+| --- | --- |
+| ![Satellite map](docs/screenshot-satellite.png) | ![Settings](docs/screenshot-settings.png) |
 
 ## Download
 
@@ -67,7 +82,7 @@ npm run build      # portable .exe in dist/
 npm run dist       # installer + portable .exe in dist/
 ```
 
-Pushing a tag such as `v3.3.0` makes the GitHub Actions workflow build the Windows, macOS and Linux files and attach them to a new release.
+Pushing a tag such as `v4.0.0` makes the GitHub Actions workflow build the Windows, macOS and Linux files and attach them to a new release.
 
 ### Project layout
 
@@ -75,9 +90,14 @@ Pushing a tag such as `v3.3.0` makes the GitHub Actions workflow build the Windo
 | --- | --- |
 | `main.js` | Electron main process: data requests, API keys, window |
 | `preload.js` | The small, safe bridge between the page and the main process |
-| `index.html`, `renderer/` | The interface: map, 3D view, aircraft, airports, weather, tools, translations, styles |
+| `index.html` | All the panels, with no inline script |
+| `renderer/tokens.css` | Fonts, colors and sizes for both themes: start here to change the look |
+| `renderer/style.css`, `strips.css` | Layout and controls; the paper strips |
+| `renderer/app.js` | Map, aircraft, data refresh |
+| `renderer/strips.js`, `card.js`, `shell.js` | Flight list; flight card; theme, panels and settings |
+| `renderer/` (other files) | Airports, weather, alerts, tools, 3D view, search, translations |
 | `data/airports.json` | Airport database (from OurAirports) |
-| `assets/`, `build/` | App icon |
+| `assets/`, `build/` | App icon, fonts |
 
 ## Data sources and credits
 
@@ -102,7 +122,7 @@ Because several of these sources allow only non-commercial use, Squawk must not 
 
 ### Libraries
 
-[Leaflet](https://leafletjs.com) (BSD-2-Clause), [MapLibre GL JS](https://maplibre.org) (BSD-3-Clause), [Electron](https://www.electronjs.org) (MIT), [electron-updater](https://www.electron.build) (MIT).
+[Leaflet](https://leafletjs.com) (BSD-2-Clause), [MapLibre GL JS](https://maplibre.org) (BSD-3-Clause), [Electron](https://www.electronjs.org) (MIT), [electron-updater](https://www.electron.build) (MIT). Typefaces: [B612 and B612 Mono](https://github.com/polarsys/b612), drawn for aircraft cockpit screens (SIL Open Font License 1.1, see `assets/fonts/OFL.txt`).
 
 ## Good to know
 
