@@ -63,10 +63,35 @@ precision mediump float; in vec4 v_col; out vec4 o; void main() { o = v_col; }`)
       }
       gl.bindVertexArray(null); gl.depthMask(true);
     } };
+  const PLANE = [[0,13],[1.6,11],[1.8,4],[13,-2],[13,-4.5],[1.8,-1.5],[1.4,-8],[5.5,-11],[5.5,-12.5],[0,-11.2],[-5.5,-12.5],[-5.5,-11],[-1.4,-8],[-1.8,-1.5],[-13,-4.5],[-13,-2],[-1.8,4],[-1.6,11]];
+  const PLANE_TRIS = (() => {   // "taglio delle orecchie": il contorno è orario e concavo
+    const idx = PLANE.map((_, i) => i), out = [];
+    const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    for (let guard = 0; idx.length > 2 && guard < 500; guard++) {
+      const n = idx.length, i = guard % n, t = [idx[(i + n - 1) % n], idx[i], idx[(i + 1) % n]], [a, b, c] = t.map(k => PLANE[k]);
+      if (cross(a, b, c) >= 0) continue;
+      if (idx.some(k => !t.includes(k) && cross(a, b, PLANE[k]) <= 0 && cross(b, c, PLANE[k]) <= 0 && cross(c, a, PLANE[k]) <= 0)) continue;
+      out.push(t); idx.splice(i, 1);
+    }
+    return out;
+  })();
+  // cielo stellato: un riquadro ripetuto dietro la mappa, che scorre quando si ruota
+  function stars() {
+    const c = document.createElement('canvas'); c.width = c.height = 1024;
+    const g = c.getContext('2d'); g.fillStyle = '#050913'; g.fillRect(0, 0, 1024, 1024);
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = `rgba(${rnd() < .15 ? '190,210,255' : '255,255,255'},${.25 + rnd() * .75})`;
+      g.beginPath(); g.arc(rnd() * 1024, rnd() * 1024, rnd() < .04 ? 1.5 : .3 + rnd() * .7, 0, 7); g.fill();
+    }
+    $('c3d').style.backgroundImage = `url(${c.toDataURL()})`;
+  }
   function init() {
+    stars();
     if (!window.maplibregl) return fail(tx('MapLibre non è installato. Chiudi l’app, lancia "npm install" e riavviala.', 'MapLibre is not installed. Close the app, run "npm install" and restart.'));
     m = new maplibregl.Map({ container:'c3d', style:'https://tiles.openfreemap.org/styles/liberty', center:[map.getCenter().lng, map.getCenter().lat], zoom:Math.max(1.5, map.getZoom() - 1), pixelRatio:Math.min(devicePixelRatio, 1.25), fadeDuration:0, refreshExpiredTiles:false, pitch:65, maxPitch:80, minZoom:1.5 });
     m.on('error', e => fail(e.error?.message || String(e.error)));
+    m.on('move', () => { const c = m.getCenter(); $('c3d').style.backgroundPosition = `${-(m.getBearing() + c.lng) * 3}px ${(m.getPitch() + c.lat) * 3}px`; });
     m.addControl(new maplibregl.NavigationControl({ visualizePitch:true }), 'bottom-right');
     m.on('style.load', () => {
       m.setProjection({ type:'globe' });   // Terra sferica; da vicino torna piana da sola
@@ -181,10 +206,11 @@ precision mediump float; in vec4 v_col; out vec4 o; void main() { o = v_col; }`)
       const { lat, lon } = p.disp, cos = Math.cos(lat * Math.PI / 180), t = (p.s[10] || 0) * Math.PI / 180;
       const px = 40075016 * cos / (512 * 2 ** zoom), alt = p.s[8] ? 0 : p.s[7] || 0;
       const ring = SHAPE.map(([r, f]) => [lon + (f * Math.sin(t) + r * Math.cos(t)) * px / (111320 * cos), lat + (f * Math.cos(t) - r * Math.sin(t)) * px / 111320]);
-      // fusoliera, ali e coda
-      const at = ([r, f]) => [[lon + (f * Math.sin(t) + r * Math.cos(t)) * px / (111320 * cos), lat + (f * Math.cos(t) - r * Math.sin(t)) * px / 111320], alt * hs];
+      // sagoma a tinta unita; da lontano rimpicciolisce per non coprire la mappa
+      const size = px * Math.max(.45, Math.min(1, (zoom - 1) / 6)) * (p.s[0] === selected ? 1.35 : 1);
       const col = p.s[0] === selected ? [1, .89, .36] : rgb(alt);
-      for (const [a, b, c] of [[[0,13],[2,-9],[-2,-9]], [[0,6],[13,-4],[-13,-4]], [[0,-6],[5,-12],[-5,-12]]]) tri(craft, at(a), at(b), at(c), col);
+      const pts = PLANE.map(([r, f]) => [[lon + (f * Math.sin(t) + r * Math.cos(t)) * size / (111320 * cos), lat + (f * Math.cos(t) - r * Math.sin(t)) * size / 111320], alt * hs]);
+      for (const [i, j, k] of PLANE_TRIS) tri(craft, pts[i], pts[j], pts[k], col);
       features.push({ type:'Feature', properties:{ hex:p.s[0], sel:p.s[0] === selected, a:alt, b:Math.max(0, alt * hs - ground(lon, lat)), h:Math.max(0, alt * hs - ground(lon, lat)) + px * 3 }, geometry:{ type:'Polygon', coordinates:[[...ring, ring[0]]] } });
     }
     m.getSource('planes').setData({ type:'FeatureCollection', features });
