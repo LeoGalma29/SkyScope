@@ -7,6 +7,7 @@ const { app, BrowserWindow, ipcMain, nativeTheme, net, session, shell, safeStora
 }
 const path = require('path');
 const fs = require('fs');
+const regDb = require('./regdb');
 
 const cfgPath = () => path.join(app.getPath('userData'), 'settings.json');
 const readCfg = () => { try { return JSON.parse(fs.readFileSync(cfgPath(), 'utf8')); } catch { return {}; } };
@@ -65,7 +66,7 @@ const MSG = {
 };
 const M = (k, ...a) => (MSG[lang][k] || MSG.it[k] || k).replace(/\{(\d)\}/g, (_, i) => a[i]);
 
-const ALLOWED_HOSTS = ['planespotters.net', 'airport-data.com', 'rapidapi.com', 'opensky-network.org', 'openstreetmap.org', 'adsbdb.com', 'hexdb.io', 'aerodatabox.com', 'leafletjs.com', 'electronjs.org', 'ourairports.com', 's2maps.eu', 'eox.at', 'github.com', 'openflights.org', 'flightplandatabase.com'];
+const ALLOWED_HOSTS = ['planespotters.net', 'airport-data.com', 'rapidapi.com', 'opensky-network.org', 'openstreetmap.org', 'adsbdb.com', 'hexdb.io', 'aerodatabox.com', 'leafletjs.com', 'electronjs.org', 'ourairports.com', 's2maps.eu', 'eox.at', 'github.com', 'openflights.org', 'flightplandatabase.com', 'jetphotos.com'];
 function openSafe(url) {
   try {
     const u = new URL(url);
@@ -842,6 +843,14 @@ app.whenReady().then(() => {
   });
   autoUpdater.checkForUpdates().catch(() => {});
 });
+// ---- registrazioni dal database locale ----
+let regLookup = null;
+ipcMain.handle('reg-lookup', (_e, hexes) => {
+  if (!Array.isArray(hexes)) return {};
+  regLookup ||= regDb(app.getPath('userData'), url => net.fetch(url));
+  return regLookup(hexes.slice(0, 20000));
+});
+
 // ---- mini finestra sempre in primo piano ----
 let mini = null;
 ipcMain.handle('mini', (e, on) => {

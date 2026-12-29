@@ -104,7 +104,10 @@ function refreshRoute() {
 const pIdx = new Map();
 function refreshPic() {
   const i = infos.get(selected), p = planes.get(selected), box = $('pic');
-  const blank = msg => { box.className = 'blank'; box.innerHTML = `<svg viewBox="0 0 24 24" width="92" height="92" fill="currentColor">${shapeSVG(p ? kindFor(p) : 'narrow')}</svg><span>${esc(msg)}</span>`; };
+  // JetPhotos non offre le foto ad altre app: si apre la sua pagina nel browser
+  const reg = (i && i !== 'loading' && i.aircraft?.reg) || p?.reg;
+  const jp = reg ? `<a href="https://www.jetphotos.com/registration/${encodeURIComponent(reg)}" data-ext>${esc(t('onJetPhotos'))}</a>` : '';
+  const blank = msg => { box.className = 'blank'; box.innerHTML = `<svg viewBox="0 0 24 24" width="92" height="92" fill="currentColor">${shapeSVG(p ? kindFor(p) : 'narrow')}</svg><span>${esc(msg)}</span>${jp ? `<span>${jp}</span>` : ''}`; };
   if (!i || i === 'loading') { blank(t('loadingInfo')); box.classList.add('wait'); return; }
   const ph = i.photos || [];
   if (!ph.length) { blank(t('noPhoto')); return; }
@@ -112,7 +115,7 @@ function refreshPic() {
   box.className = '';
   box.innerHTML = `<img id="photo" src="${esc(f.src)}" alt="${esc(t('photoAlt'))}" referrerpolicy="no-referrer">
     ${ph.length > 1 ? `<div class="p-nav"><button data-nav="-1" title="${esc(t('photoPrev'))}">${icon('left', 16)}</button><span>${k + 1}/${ph.length}</span><button data-nav="1" title="${esc(t('photoNext'))}">${icon('right', 16)}</button></div>` : ''}
-    <div class="credit">${f.by ? '© ' + esc(f.by) + ' · ' : ''}<a href="${esc(f.link || '#')}" data-ext>${esc(f.source)}</a></div>`;
+    <div class="credit">${f.by ? '© ' + esc(f.by) + ' · ' : ''}<a href="${esc(f.link || '#')}" data-ext>${esc(f.source)}</a>${jp ? ' · ' + jp : ''}</div>`;
 }
 
 // ---------- scheda Volo: orari e affidabilità della tratta ----------
@@ -161,8 +164,9 @@ function craftHTML(i) {
   if (!i || i === 'loading') return `<p class="note">${esc(t('loadingInfo'))}</p>`;
   const p = planes.get(selected), a = i.aircraft, age = ageOf(i.age), rows = [];
   if (a) {
-    rows.push([t('aircraft'), [a.maker, a.type].filter(Boolean).join(' ') || '—'], [t('registration'), a.reg || '—', a.regAlt ? `${t('otherSource')}: ${a.regAlt}` : ''], [t('operator'), a.owner || '—']);
+    rows.push([t('aircraft'), [a.maker, a.type].filter(Boolean).join(' ') || '—'], [t('registration'), a.reg || p?.reg || '—', a.regAlt ? `${t('otherSource')}: ${a.regAlt}` : ''], [t('operator'), a.owner || '—']);
   }
+  else if (p?.reg) rows.push([t('registration'), p.reg]);
   if (age) rows.push([t('age'), t('years', { n:nf(age.yrs, 1) }), age.label]);
   if (p) rows.push([t('kindRow'), t('k_' + kindFor(p))], ...(p.s[2] ? [[t('country'), p.s[2]]] : []));
   rows.push(['ICAO24', selected.toUpperCase()]);

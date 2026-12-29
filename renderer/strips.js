@@ -30,7 +30,8 @@ function fillStrip(el, p) {
   const logo = prefs.labelMode === 'logo' && airlineOf(cs);
   put('cs', cs + s[0] + !!logo, () => { box('.f b').innerHTML = `${esc(cs || s[0].toUpperCase())}${logoPH(cs)}`; hydrateLogos(box('.f b'), 13); });
   const r = i && i !== 'loading' ? i.route : null, code = a => a ? a.iata || a.icao : '?';
-  const who = r ? `${code(r.origin)} – ${code(r.dest)}` : airlineOf(cs)?.name || p.reg || s[2] || '';
+  const what = r ? `${code(r.origin)} – ${code(r.dest)}` : airlineOf(cs)?.name || (p.reg ? '' : s[2] || '');
+  const who = [p.reg, what].filter(Boolean).join(' · ');
   put('who', who, () => { box('.f small').textContent = who; box('.f small').classList.toggle('rt', !!r); });
 
   const kind = kindFor(p), ty = p.type || types[s[0]] || '';
@@ -58,7 +59,7 @@ function refreshStrip(p) { const el = strips.get(p.s[0]); if (el) fillStrip(el, 
 // ---------- ordine ----------
 const SORT = {
   cs:  p => (p.s[1] || '').trim() || null,
-  ty:  p => types[p.s[0]] || null,
+  ty:  p => p.type || types[p.s[0]] || null,
   alt: p => p.s[8] ? null : altOf(p.s),
   spd: p => p.s[9]
 };

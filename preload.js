@@ -3,6 +3,7 @@ contextBridge.exposeInMainWorld('api', {
   updateStatus: () => ipcRenderer.invoke('update-status'),
   installUpdate: () => ipcRenderer.invoke('update-install'),
   onUpdate: (cb) => ipcRenderer.on('update-ready', (_e, u) => cb(u)),
+  regLookup: (hexes) => ipcRenderer.invoke('reg-lookup', hexes),
   setSource: (s) => ipcRenderer.invoke('set-source', s),
   nearby: (a) => ipcRenderer.invoke('nearby', a),
   lookup: (token) => ipcRenderer.invoke('lookup', token),

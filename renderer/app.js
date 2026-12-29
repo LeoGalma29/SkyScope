@@ -211,12 +211,13 @@ function updateMarker(p) {
   svg.style.transform = `rotate(${p.rot}deg)`;
   const lb = el.querySelector('.lb'), cs = (s[1]||'').trim();
   const ai = prefs.labelMode === 'logo' && !sel ? airlineOf(cs) : null;
-  const lbKey = sel ? 'S' + cs + s[8] + U.alt(altOf(s)) : ai ? 'L' + ai.icao : 'T' + cs;
+  const text = (prefs.labelMode === 'reg' && p.reg) || cs;
+  const lbKey = sel ? 'S' + cs + s[8] + U.alt(altOf(s)) : ai ? 'L' + ai.icao : 'T' + text;
   if (p.lbKey !== lbKey) {                                   // si ridisegna solo se cambia qualcosa
     p.lbKey = lbKey;
     lb.classList.remove('alogo');
     if (sel) lb.innerHTML = `<b>${esc(cs || s[0])}</b><span>${esc(s[8] ? t('onGround') : U.alt(altOf(s)))}</span>`;   // l'aereo aperto porta con sé la sua strip
-    else if (ai) SkyAirlines.render(lb, ai, 16); else lb.textContent = cs;
+    else if (ai) SkyAirlines.render(lb, ai, 16); else lb.textContent = text;
   }
   lb.style.setProperty('--cap', altColor(altOf(s), s[8], 'deep'));
   el.classList.toggle('sel', sel);
@@ -382,6 +383,28 @@ document.body.classList.toggle('zl', map.getZoom() >= 7);
   limit();
 }
 
+// ---------- registrazioni (database locale, tutti gli aerei insieme) ----------
+const regSeen = new WeakSet();
+let regBusy = false;
+async function regTick() {
+  if (regBusy || document.hidden) return;
+  const todo = [...planes.values()].filter(p => !regSeen.has(p));
+  if (!todo.length) return;
+  regBusy = true;
+  try {
+    const found = await window.api.regLookup(todo.map(p => p.s[0]));
+    if (!found) return;   // database non ancora disponibile
+    for (const p of todo) {
+      regSeen.add(p);
+      const [reg, type] = found[p.s[0]] || [];
+      if (reg) p.reg = reg;
+      if (type) p.type ||= type;
+      if (p.shown && (reg || type)) { updateMarker(p); refreshStrip(p); }
+    }
+    if (selected) refreshCard();
+  } finally { regBusy = false; }
+}
+
 // ---------- riconoscimento del modello (in background, con cache) ----------
 let typeBusy = false, typeSave = null;
 const tried = new Set();
@@ -390,7 +413,7 @@ async function typeTick() {
   let target = null;
   for (const p of planes.values()) {
     const h = p.s[0];
-    if (!p.shown || types[h] !== undefined || tried.has(h) || p.s[17] === 16 || p.s[17] === 17) continue;
+    if (!p.shown || p.type || types[h] !== undefined || tried.has(h) || p.s[17] === 16 || p.s[17] === 17) continue;
     if (h === selected) { target = p; break; }
     if (!target) target = p;
   }

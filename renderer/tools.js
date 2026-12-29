@@ -12,7 +12,7 @@
   matches = p => {
     if (!base(p)) return false;
     const f = read(), s = p.s;
-    return s[0] === selected || ((!f.type || (types[s[0]] || '').startsWith(f.type)) && (!f.air || (s[1] || '').startsWith(f.air)) && (!f.alt || (s[7] || 0) * 3.281 >= f.alt) && (!f.heli || kindFor(p) === 'heli'));
+    return s[0] === selected || ((!f.type || (p.type || types[s[0]] || '').startsWith(f.type)) && (!f.air || (s[1] || '').startsWith(f.air)) && (!f.alt || (s[7] || 0) * 3.281 >= f.alt) && (!f.heli || kindFor(p) === 'heli'));
   };
   for (const id of ['flType', 'flAir', 'flAlt', 'flHeli']) $(id).addEventListener('input', sync);
   $('flSaved').onchange = () => { const n = $('flSaved').value; if (n) { $('flName').value = n; fill(saved[n]); } };
