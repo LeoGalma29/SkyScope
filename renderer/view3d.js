@@ -20,78 +20,81 @@
   const vert = (o, p, z, c, alpha) => { const q = maplibregl.MercatorCoordinate.fromLngLat(p); o.push(q.x, q.y, z, c[0] * alpha, c[1] * alpha, c[2] * alpha, alpha); };
   const tri = (o, a, b, c, col, alpha = 1) => [a, b, c].forEach(([p, z]) => vert(o, p, z, col, alpha));
   const upload = name => { mesh[name].dirty = true; m.triggerRepaint(); };
-  const programs = new Map();
+  const programs = new Map(), iconPrograms = new Map();
+  // le icone degli aerei sono le stesse della mappa 2D: un'immagine unica con tutte le sagome, bianche, colorate poi per quota
+  const KINDS = Object.keys(SHAPES), COLS = 4, ROWS = Math.ceil(KINDS.length / COLS), CELL = 128;
+  const atlas = document.createElement('canvas'); atlas.width = COLS * CELL; atlas.height = ROWS * CELL;
+  let atlasReady = false, atlasTex = null;
+  Promise.all(KINDS.map((kind, i) => new Promise(done => {
+    const img = new Image();
+    img.onload = () => { atlas.getContext('2d').drawImage(img, (i % COLS) * CELL, Math.floor(i / COLS) * CELL, CELL, CELL); done(); };
+    img.onerror = done;
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${CELL}" height="${CELL}" viewBox="0 0 24 24" fill="#fff" color="#fff"><style>.o{stroke:#0a100e;stroke-width:1;stroke-linejoin:round;paint-order:stroke}</style>${shapeSVG(kind)}</svg>`);
+  }))).then(() => { atlasReady = true; if (m) m.triggerRepaint(); });
   const skyLayer = { id:'sky', type:'custom', renderingMode:'3d',
-    onAdd(_m, gl) { for (const o of Object.values(mesh)) { o.buf = gl.createBuffer(); o.vao = gl.createVertexArray(); o.dirty = true; } },
+    onAdd(_m, gl) { for (const o of Object.values(mesh)) { o.buf = gl.createBuffer(); o.vao = gl.createVertexArray(); o.dirty = true; } atlasTex = null; },
     render(gl, args) {
       const key = args.shaderData.variantName;
-      let pr = programs.get(key);
-      if (!pr) {
-        const make = (type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
-          if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) fail(gl.getShaderInfoLog(sh)); return sh; };
-        pr = gl.createProgram();
-        gl.attachShader(pr, make(gl.VERTEX_SHADER, `#version 300 es
-${args.shaderData.vertexShaderPrelude}
-${args.shaderData.define}
-layout(location=0) in vec3 a_pos; layout(location=1) in vec4 a_col; out vec4 v_col;
-void main() { gl_Position = projectTileFor3D(a_pos.xy, a_pos.z); v_col = a_col; }`));
-        gl.attachShader(pr, make(gl.FRAGMENT_SHADER, `#version 300 es
-precision mediump float; in vec4 v_col; out vec4 o; void main() { o = v_col; }`));
-        gl.linkProgram(pr); programs.set(key, pr);
+      // due programmi: colore pieno (scia) e immagine colorata (aerei)
+      const program = textured => {
+        const cache = textured ? iconPrograms : programs;
+        let pr = cache.get(key);
+        if (!pr) {
+          const make = (type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+            if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) fail(gl.getShaderInfoLog(sh)); return sh; };
+          pr = gl.createProgram();
+          gl.attachShader(pr, make(gl.VERTEX_SHADER, `#version 300 es\n${args.shaderData.vertexShaderPrelude}\n${args.shaderData.define}\nlayout(location=0) in vec3 a_pos; layout(location=1) in vec4 a_col; layout(location=2) in vec2 a_uv; out vec4 v_col; out vec2 v_uv;
+void main() { gl_Position = projectTileFor3D(a_pos.xy, a_pos.z); v_col = a_col; v_uv = a_uv; }`));
+          gl.attachShader(pr, make(gl.FRAGMENT_SHADER, textured
+            ? `#version 300 es\nprecision mediump float; uniform sampler2D u_icons; in vec4 v_col; in vec2 v_uv; out vec4 o; void main() { o = texture(u_icons, v_uv, -.5) * v_col; if (o.a < .05) discard; }`
+            : `#version 300 es\nprecision mediump float; in vec4 v_col; out vec4 o; void main() { o = v_col; }`));
+          gl.linkProgram(pr); cache.set(key, pr);
+        }
+        gl.useProgram(pr);
+        const u = n => gl.getUniformLocation(pr, n), d = args.defaultProjectionData;
+        const unit = maplibregl.MercatorCoordinate.fromLngLat(m.getCenter(), 1).z;   // unità Mercatore per metro
+        const inMeters = mat => { const c = Float64Array.from(mat); for (let i = 8; i < 12; i++) c[i] *= unit; return new Float32Array(c); };
+        gl.uniformMatrix4fv(u('u_projection_matrix'), false, key === 'mercator' ? inMeters(d.mainMatrix) : d.mainMatrix);
+        gl.uniformMatrix4fv(u('u_projection_fallback_matrix'), false, inMeters(d.fallbackMatrix));
+        gl.uniform4f(u('u_projection_tile_mercator_coords'), ...d.tileMercatorCoords);
+        gl.uniform4f(u('u_projection_clipping_plane'), ...d.clippingPlane);
+        gl.uniform1f(u('u_projection_transition'), d.projectionTransition);
+        if (textured) gl.uniform1i(u('u_icons'), 0);
+      };
+      if (atlasReady && !atlasTex) {
+        atlasTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        const aniso = gl.getExtension('EXT_texture_filter_anisotropic');   // nitide anche viste di taglio
+        if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       }
-      gl.useProgram(pr);
-      const u = n => gl.getUniformLocation(pr, n), d = args.defaultProjectionData;
-      const unit = maplibregl.MercatorCoordinate.fromLngLat(m.getCenter(), 1).z;   // unità Mercatore per metro
-      const inMeters = mat => { const c = Float64Array.from(mat); for (let i = 8; i < 12; i++) c[i] *= unit; return new Float32Array(c); };
-      gl.uniformMatrix4fv(u('u_projection_matrix'), false, key === 'mercator' ? inMeters(d.mainMatrix) : d.mainMatrix);
-      gl.uniformMatrix4fv(u('u_projection_fallback_matrix'), false, inMeters(d.fallbackMatrix));
-      gl.uniform4f(u('u_projection_tile_mercator_coords'), ...d.tileMercatorCoords);
-      gl.uniform4f(u('u_projection_clipping_plane'), ...d.clippingPlane);
-      gl.uniform1f(u('u_projection_transition'), d.projectionTransition);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.CULL_FACE);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
       for (const name of ['ribbon', 'craft', 'curtain']) {
-        const o = mesh[name];
+        const o = mesh[name], textured = name === 'craft', size = textured ? 9 : 7;
+        if (textured && !atlasTex) continue;
+        program(textured);
+        if (textured) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlasTex); }
         gl.bindVertexArray(o.vao);
         if (o.dirty) {
           o.dirty = false; gl.bindBuffer(gl.ARRAY_BUFFER, o.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(o.v), gl.DYNAMIC_DRAW);
-          gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
-          gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+          gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, size * 4, 0);
+          gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, size * 4, 12);
+          if (textured) { gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, size * 4, 28); }
         }
         gl.depthMask(name !== 'curtain');
-        gl.drawArrays(gl.TRIANGLES, 0, o.v.length / 7);
+        gl.drawArrays(gl.TRIANGLES, 0, o.v.length / size);
       }
       gl.bindVertexArray(null); gl.depthMask(true);
     } };
-  const PLANE = [[0,13],[1.6,11],[1.8,4],[13,-2],[13,-4.5],[1.8,-1.5],[1.4,-8],[5.5,-11],[5.5,-12.5],[0,-11.2],[-5.5,-12.5],[-5.5,-11],[-1.4,-8],[-1.8,-1.5],[-13,-4.5],[-13,-2],[-1.8,4],[-1.6,11]];
-  const PLANE_TRIS = (() => {   // "taglio delle orecchie": il contorno è orario e concavo
-    const idx = PLANE.map((_, i) => i), out = [];
-    const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-    for (let guard = 0; idx.length > 2 && guard < 500; guard++) {
-      const n = idx.length, i = guard % n, t = [idx[(i + n - 1) % n], idx[i], idx[(i + 1) % n]], [a, b, c] = t.map(k => PLANE[k]);
-      if (cross(a, b, c) >= 0) continue;
-      if (idx.some(k => !t.includes(k) && cross(a, b, PLANE[k]) <= 0 && cross(b, c, PLANE[k]) <= 0 && cross(c, a, PLANE[k]) <= 0)) continue;
-      out.push(t); idx.splice(i, 1);
-    }
-    return out;
-  })();
-  // cielo stellato: un riquadro ripetuto dietro la mappa, che scorre quando si ruota
-  function stars() {
-    const c = document.createElement('canvas'); c.width = c.height = 1024;
-    const g = c.getContext('2d'); g.fillStyle = '#050913'; g.fillRect(0, 0, 1024, 1024);
-    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 900; i++) {
-      g.fillStyle = `rgba(${rnd() < .15 ? '190,210,255' : '255,255,255'},${.25 + rnd() * .75})`;
-      g.beginPath(); g.arc(rnd() * 1024, rnd() * 1024, rnd() < .04 ? 1.5 : .3 + rnd() * .7, 0, 7); g.fill();
-    }
-    $('c3d').style.backgroundImage = `url(${c.toDataURL()})`;
-  }
   function init() {
-    stars();
     if (!window.maplibregl) return fail(tx('MapLibre non è installato. Chiudi l’app, lancia "npm install" e riavviala.', 'MapLibre is not installed. Close the app, run "npm install" and restart.'));
     m = new maplibregl.Map({ container:'c3d', style:'https://tiles.openfreemap.org/styles/liberty', center:[map.getCenter().lng, map.getCenter().lat], zoom:Math.max(1.5, map.getZoom() - 1), pixelRatio:Math.min(devicePixelRatio, 1.25), fadeDuration:0, refreshExpiredTiles:false, pitch:65, maxPitch:80, minZoom:1.5 });
     m.on('error', e => fail(e.error?.message || String(e.error)));
-    m.on('move', () => { const c = m.getCenter(); $('c3d').style.backgroundPosition = `${-(m.getBearing() + c.lng) * 3}px ${(m.getPitch() + c.lat) * 3}px`; });
     m.addControl(new maplibregl.NavigationControl({ visualizePitch:true }), 'bottom-right');
     m.on('style.load', () => {
       m.setProjection({ type:'globe' });   // Terra sferica; da vicino torna piana da sola
@@ -112,6 +115,8 @@ precision mediump float; in vec4 v_col; out vec4 o; void main() { o = v_col; }`)
         if (l.type === 'fill' || l.type === 'fill-extrusion' || (l.type === 'line' && !l.id.includes('boundary'))) m.setLayoutProperty(l.id, 'visibility', 'none');
         else if (l.type === 'symbol' && l.layout?.['text-field']) { m.setPaintProperty(l.id, 'text-color', '#fff'); m.setPaintProperty(l.id, 'text-halo-color', '#000'); }
       }
+      m.addSource('rwy', { type:'geojson', data:{ type:'FeatureCollection', features:window.squawkRunways.map(r => ({ type:'Feature', properties:{}, geometry:{ type:'Polygon', coordinates:[[...r, r[0]].map(([a, b]) => [b, a])] } })) } });
+      m.addLayer({ id:'rwy', type:'fill', source:'rwy', minzoom:9, paint:{ 'fill-color':'#dfe6f5', 'fill-opacity':.6, 'fill-outline-color':'#ffffff' } }, layers.find(l => l.type === 'symbol')?.id);
       m.addSource('dem', { type:'raster-dem', encoding:'terrarium', tileSize:256, maxzoom:11,
         tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], attribution:'Terrain Tiles (Mapzen, AWS Open Data)' });
       m.setTerrain(terrain());
@@ -196,7 +201,6 @@ precision mediump float; in vec4 v_col; out vec4 o; void main() { o = v_col; }`)
       m.fitBounds(b, { padding:{ top:90, bottom:90, left:i.l + 60, right:i.r + 60 }, pitch:65, bearing:(p.s[10] || 0) - 60, maxZoom:11 });
     }
   }
-  const SHAPE = [[0,13],[2,9],[2,3],[13,-3],[13,-5],[2,-2],[2,-8],[5,-11],[5,-12],[0,-11],[-5,-12],[-5,-11],[-2,-8],[-2,-2],[-13,-5],[-13,-3],[-2,3],[-2,9]];
   function drawPlanes() {
     if (!ready || box.hidden) return;
     const k = +$('x3d').value, zoom = m.getZoom(), features = [], craft = [], hs = scale();
@@ -205,12 +209,14 @@ precision mediump float; in vec4 v_col; out vec4 o; void main() { o = v_col; }`)
       if (!p.disp || !matches(p) || !inSegment(p) || (view && p.s[0] !== selected && !view.contains([p.disp.lon, p.disp.lat]))) continue;
       const { lat, lon } = p.disp, cos = Math.cos(lat * Math.PI / 180), t = (p.s[10] || 0) * Math.PI / 180;
       const px = 40075016 * cos / (512 * 2 ** zoom), alt = p.s[8] ? 0 : p.s[7] || 0;
-      const ring = SHAPE.map(([r, f]) => [lon + (f * Math.sin(t) + r * Math.cos(t)) * px / (111320 * cos), lat + (f * Math.cos(t) - r * Math.sin(t)) * px / 111320]);
-      // sagoma a tinta unita; da lontano rimpicciolisce per non coprire la mappa
-      const size = px * Math.max(.45, Math.min(1, (zoom - 1) / 6)) * (p.s[0] === selected ? 1.35 : 1);
+      const kind = kindFor(p), i = KINDS.indexOf(kind), half = SHAPES[kind].sz * .7;   // proporzioni della 2D, un po' più grandi perché la prospettiva le schiaccia
+      const at = (r, f) => [lon + (f * Math.sin(t) + r * Math.cos(t)) * px / (111320 * cos), lat + (f * Math.cos(t) - r * Math.sin(t)) * px / 111320];
       const col = p.s[0] === selected ? [1, .89, .36] : rgb(alt);
-      const pts = PLANE.map(([r, f]) => [[lon + (f * Math.sin(t) + r * Math.cos(t)) * size / (111320 * cos), lat + (f * Math.cos(t) - r * Math.sin(t)) * size / 111320], alt * hs]);
-      for (const [i, j, k] of PLANE_TRIS) tri(craft, pts[i], pts[j], pts[k], col);
+      // un riquadro orizzontale in quota, girato secondo la rotta: angoli (destra, avanti, u, v)
+      const [nw, ne, se, sw] = [[-1, 1, 0, 0], [1, 1, 1, 0], [1, -1, 1, 1], [-1, -1, 0, 1]]
+        .map(([r, f, u, v]) => ({ p:at(r * half, f * half), uv:[(i % COLS + u) / COLS, (Math.floor(i / COLS) + v) / ROWS] }));
+      for (const c of [nw, ne, se, nw, se, sw]) { vert(craft, c.p, alt * hs, col, 1); craft.push(...c.uv); }
+      const hit = half * .8, ring = [at(-hit, hit), at(hit, hit), at(hit, -hit), at(-hit, -hit)];   // area cliccabile
       features.push({ type:'Feature', properties:{ hex:p.s[0], sel:p.s[0] === selected, a:alt, b:Math.max(0, alt * hs - ground(lon, lat)), h:Math.max(0, alt * hs - ground(lon, lat)) + px * 3 }, geometry:{ type:'Polygon', coordinates:[[...ring, ring[0]]] } });
     }
     m.getSource('planes').setData({ type:'FeatureCollection', features });

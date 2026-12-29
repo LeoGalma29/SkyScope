@@ -274,6 +274,23 @@
   </div>
 </dialog>
 
+<!-- nuova versione scaricata -->
+<dialog id="update" aria-labelledby="upTitle" aria-describedby="upText">
+  <header><img src="assets/icon.svg" alt="" width="36" height="36"><h2 id="upTitle" data-i18n="upTitle"></h2></header>
+  <div class="dlg">
+    <div class="rack">
+      <div class="strip">
+        <span class="cap"></span>
+        <span class="cel f"><b>Squawk</b><small data-i18n="upSub"></small></span>
+        <span class="cel old"><b><s id="upFrom"></s></b><small data-i18n="upNow"></small></span>
+        <span class="cel new"><b id="upTo"></b><small data-i18n="upNew"></small></span>
+      </div>
+    </div>
+    <p id="upText" data-i18n="upText"></p>
+    <div class="acts end"><button class="btn" id="upLater" data-i18n="upLater"></button><button class="btn primary" id="upGo" data-i18n="upGo"></button></div>
+  </div>
+</dialog>
+
 <script src="node_modules/leaflet/dist/leaflet.js"></script>
 <script src="node_modules/maplibre-gl/dist/maplibre-gl.js"></script>
 <script src="renderer/i18n.js"></script>
@@ -286,12 +303,15 @@
 <script src="renderer/shell.js"></script>
 <script src="renderer/runways.js"></script>
 <script src="renderer/airports.js"></script>
+<script src="renderer/runway-geo.js"></script>
+<script src="renderer/extras.js"></script>
 <script src="renderer/weather.js"></script>
 <script src="renderer/follow.js"></script>
 <script src="renderer/tools.js"></script>
 <script src="renderer/view3d.js"></script>
 <script src="renderer/lock.js"></script>
 <script src="renderer/search.js"></script>
+<script src="renderer/update.js"></script>
 <script src="renderer/start.js"></script>
 </body>
 </html>

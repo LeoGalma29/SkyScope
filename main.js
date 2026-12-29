@@ -699,7 +699,8 @@ async function wxGet(url, minutes) {
 ipcMain.handle('wx-radar', async () => {
   const j = await wxGet('https://api.rainviewer.com/public/weather-maps.json', 5);
   const f = j?.radar?.past?.at(-1);
-  return f ? { time: f.time, url: `${j.host}${f.path}/256/{z}/{x}/{y}/2/1_1.png` } : null;
+  const tile = x => ({ time: x.time, url: `${j.host}${x.path}/256/{z}/{x}/{y}/2/1_1.png` });
+  return f ? { ...tile(f), frames: j.radar.past.slice(-7).map(tile) } : null;
 });
 ipcMain.handle('wx-wind', async (_e, { pts, level }) => {
   if (![850, 700, 500, 400, 300, 250, 200].includes(level) || !Array.isArray(pts) || !pts.length || pts.length > 24) return null;
@@ -798,7 +799,7 @@ ipcMain.handle('search', async (_e, terms) => {
 
 // ---- area di notifica ----
 let tray = null, keepInTray = false, quitting = false;
-const showWindow = () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } };
+const showWindow = () => { const w = BrowserWindow.getAllWindows().find(x => x !== mini); if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } };
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', showWindow);
 app.on('activate', showWindow);
@@ -823,17 +824,41 @@ ipcMain.handle('set-tray', async (e, { on, lang } = {}) => {
 });
 
 // ---- aggiornamenti automatici ----
+// l'avviso lo disegna l'interfaccia (renderer/update.js); qui si tiene solo lo stato
+let update = null;   // { from, to } quando la nuova versione è scaricata
+ipcMain.handle('update-status', () => update);
+ipcMain.handle('update-install', () => {
+  if (!update) return;
+  quitting = true;   // l'area di notifica non deve trattenere la finestra
+  require('electron-updater').autoUpdater.quitAndInstall();
+});
 app.whenReady().then(() => {
   if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR || process.platform === 'darwin') return;
-  const { dialog } = require('electron');
   const { autoUpdater } = require('electron-updater');
   autoUpdater.on('error', err => console.warn('Aggiornamento:', err.message));
-  autoUpdater.on('update-downloaded', async info => {
-    const r = await dialog.showMessageBox({
-      message: `Squawk ${info.version} è pronto`,
-      buttons: ['Riavvia e aggiorna', 'Più tardi']
-    });
-    if (r.response === 0) autoUpdater.quitAndInstall();
+  autoUpdater.on('update-downloaded', info => {
+    update = { from: app.getVersion(), to: info.version };
+    for (const w of BrowserWindow.getAllWindows()) if (w !== mini) w.webContents.send('update-ready', update);
   });
   autoUpdater.checkForUpdates().catch(() => {});
+});
+// ---- mini finestra sempre in primo piano ----
+let mini = null;
+ipcMain.handle('mini', (e, on) => {
+  const main = BrowserWindow.fromWebContents(e.sender);
+  if (!on) { mini?.close(); return; }
+  if (mini) return;
+  mini = new BrowserWindow({ width: 250, height: 150, alwaysOnTop: true, resizable: false, minimizable: false, maximizable: false, fullscreenable: false, title: 'Squawk', backgroundColor: '#0f1b30' });
+  mini.removeAllListeners('close');              // non deve finire nell'area di notifica
+  mini.setMenu(null);
+  mini.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent('<meta charset="utf-8"><body style="margin:0;padding:12px 14px;background:#0f1b30;color:#e8eefb;font:13px/1.6 Segoe UI,sans-serif;white-space:pre-line;user-select:none"></body>'));
+  e.sender.setBackgroundThrottling(false);       // continua ad aggiornare anche a finestra ridotta a icona
+  const closeMini = () => mini?.destroy();
+  main.once('closed', closeMini);
+  mini.on('closed', () => { mini = null; main.removeListener('closed', closeMini); if (!main.isDestroyed()) e.sender.setBackgroundThrottling(!keepInTray); });
+});
+ipcMain.handle('mini-data', (_e, text) => {
+  if (!mini) return false;
+  mini.webContents.executeJavaScript(`document.body.textContent = ${JSON.stringify(String(text))}`).catch(() => {});
+  return true;
 });

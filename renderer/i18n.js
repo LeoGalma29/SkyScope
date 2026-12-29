@@ -2,6 +2,8 @@
 // Le voci che finiscono in "Html" possono contenere tag: sono testi fissi dell'app, mai dati esterni.
 const I18N = {
   it: {
+    upTitle: 'Aggiornamento pronto', upSub: 'Scaricato', upNow: 'In uso', upNew: 'Nuova', upLater: 'Più tardi', upGo: 'Riavvia e aggiorna',
+    upText: 'Riavvia per usare la nuova versione. Se rimandi, si installa quando esci da Squawk.',
     inAir: 'In volo', onGround: 'A terra',
     searchPh: 'Cerca un volo',
     hideGround: 'Nascondi a terra', labels: 'Etichette sugli aerei', trail: 'Scia del volo aperto', airports: 'Aeroporti',
@@ -135,6 +137,8 @@ const I18N = {
     times: 'Orari del volo', limShort: 'Aggiornata solo l’area al centro', crShort: '{r} crediti'
   },
   en: {
+    upTitle: 'Update ready', upSub: 'Downloaded', upNow: 'Current', upNew: 'New', upLater: 'Later', upGo: 'Restart and update',
+    upText: 'Restart to use the new version. If you wait, it installs when you quit Squawk.',
     inAir: 'Airborne', onGround: 'On ground',
     searchPh: 'Find a flight',
     hideGround: 'Hide on ground', labels: 'Aircraft labels', trail: 'Trail of the open flight', airports: 'Airports',

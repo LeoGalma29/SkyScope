@@ -281,6 +281,16 @@ dialog > header h2 { flex:1; }
 .read dt { font-weight:700; }
 .read dd { color:var(--text-2); }
 
+/* nuova versione: una strip con la versione barrata a penna e quella nuova evidenziata */
+#update { width:min(440px, calc(100vw - 48px)); }
+#update > header { padding:20px 22px 0; }
+#update .dlg { display:grid; gap:16px; padding-top:16px; }
+#update .rack { padding:12px 12px 9px; border-radius:var(--r); }
+#update .strip { grid-template-columns:8px minmax(0,1fr) 92px 92px; --cap:var(--good); transform:none; }
+#update .old b, #update .new b { align-self:flex-start; font-family:var(--font); font-variant-numeric:tabular-nums; }
+#update .old b { color:var(--ink-2); }
+#update .new b { margin-left:-4px; padding:0 4px; background:var(--hi); }
+
 /* foto della mappa: via i pannelli, restano mappa, aerei e fonti */
 .shot #bay, .shot #tools, .shot #back, .shot #card, .shot .leaflet-bar { visibility:hidden; }
 

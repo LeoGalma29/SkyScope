@@ -1,5 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('api', {
+  updateStatus: () => ipcRenderer.invoke('update-status'),
+  installUpdate: () => ipcRenderer.invoke('update-install'),
+  onUpdate: (cb) => ipcRenderer.on('update-ready', (_e, u) => cb(u)),
   setSource: (s) => ipcRenderer.invoke('set-source', s),
   nearby: (a) => ipcRenderer.invoke('nearby', a),
   lookup: (token) => ipcRenderer.invoke('lookup', token),
@@ -9,6 +12,8 @@ contextBridge.exposeInMainWorld('api', {
   setTheme: (v) => ipcRenderer.invoke('set-theme', v),
   setTray: (on, lang) => ipcRenderer.invoke('set-tray', { on, lang }),
   showWindow: () => ipcRenderer.invoke('show-window'),
+  mini: (on) => ipcRenderer.invoke('mini', on),
+  miniData: (text) => ipcRenderer.invoke('mini-data', text),
   wxRadar: () => ipcRenderer.invoke('wx-radar'),
   wxWind: (pts, level) => ipcRenderer.invoke('wx-wind', { pts, level }),
   wxMetar: (code) => ipcRenderer.invoke('wx-metar', code),
