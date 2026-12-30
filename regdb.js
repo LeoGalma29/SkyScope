@@ -16,8 +16,8 @@ function parse(gz) {
   }
   return { size: index.size, get(hex) {
     const i = index.get(parseInt(hex, 16)); if (i === undefined) return null;
-    const end = text.indexOf(10, i), [, reg = '', type = ''] = text.toString('utf8', i, end < 0 ? text.length : end).split(';');
-    return reg || type ? [reg, type] : null;
+    const end = text.indexOf(10, i), [, reg = '', type = '', , , , op = ''] = text.toString('utf8', i, end < 0 ? text.length : end).split(';');
+    return reg || type ? [reg, type, op.trim()] : null;
   } };
 }
 

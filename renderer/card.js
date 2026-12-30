@@ -294,7 +294,7 @@ $('card').addEventListener('click', e => {
   if (act === 'plan') { if (plan.shown && plan.state === 'done') { plan.shown = false; planGroup.clearLayers(); renderPast(); } else loadPlan(); return; }
   if (act === 'openKeys') { openSettings('keys'); return; }
   if (act === 'diary') { $('dAdd').click(); $('craftMsg').textContent = t('diaryDone'); return; }
-  if (act === 'watch') { const w = (infos.get(selected)?.aircraft?.reg || sp?.s[1] || '').trim(); if (w) { document.dispatchEvent(new CustomEvent('squawk:watch', { detail:w })); $('craftMsg').textContent = t('watchDone', { w }); } return; }
+  if (act === 'watch') { const w = (infos.get(selected)?.aircraft?.reg || sp?.reg || sp?.s[1] || '').trim(); if (w) { document.dispatchEvent(new CustomEvent('squawk:watch', { detail:w })); $('craftMsg').textContent = t('watchDone', { w }); } return; }
   const hr = e.target.closest('[data-hist]'); if (hr) { showPast(+hr.dataset.hist); return; }
   const nv = e.target.closest('[data-nav]');
   if (nv && selected) { pIdx.set(selected, (pIdx.get(selected)||0) + (+nv.dataset.nav)); refreshPic(); }

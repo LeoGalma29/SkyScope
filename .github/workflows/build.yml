@@ -28,6 +28,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
       - uses: softprops/action-gh-release@v2
         with:
+          body_path: RELEASE_NOTES.md
           files: |
             dist/*.exe
             dist/*.dmg

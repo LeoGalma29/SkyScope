@@ -838,7 +838,8 @@ app.whenReady().then(() => {
   const { autoUpdater } = require('electron-updater');
   autoUpdater.on('error', err => console.warn('Aggiornamento:', err.message));
   autoUpdater.on('update-downloaded', info => {
-    update = { from: app.getVersion(), to: info.version };
+    const notes = Array.isArray(info.releaseNotes) ? info.releaseNotes.map(n => n.note || '').join('\n') : info.releaseNotes || '';
+    update = { from: app.getVersion(), to: info.version, notes };
     for (const w of BrowserWindow.getAllWindows()) if (w !== mini) w.webContents.send('update-ready', update);
   });
   autoUpdater.checkForUpdates().catch(() => {});

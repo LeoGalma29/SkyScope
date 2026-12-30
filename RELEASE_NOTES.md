@@ -1,0 +1,5 @@
+- Filtri per registrazione, prefisso di nazione e operatore
+- Avvisi per tipo di aereo
+- Replay dell’ultima ora di traffico
+- Note di versione nel riquadro di aggiornamento
+- Contatore per tipo e compagnia, avvisi per registrazione corretti

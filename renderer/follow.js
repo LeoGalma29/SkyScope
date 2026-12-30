@@ -1,7 +1,7 @@
 // Squawk - fonte dei dati, aerei da seguire con notifiche, "chi sta sopra di me"
 (() => {
   const tx = (it, en) => LANG === 'it' ? it : en;
-  const cfg = { src:'opensky', url:'', watch:[], home:null, radius:10, ...store.get('follow', {}) };
+  const cfg = { src:'opensky', url:'', watch:[], types:[], home:null, radius:10, ...store.get('follow', {}) };
   const save = () => store.set('follow', cfg);
   const source = () => { cfg.src = $('fSrc').value; cfg.url = $('fUrl').value.trim(); $('fUrl').hidden = cfg.src !== 'local'; save(); window.api.setSource({ type:cfg.src, url:cfg.url }); };
   $('fSrc').value = cfg.src; $('fUrl').value = cfg.url; $('fSrc').onchange = $('fUrl').onchange = source; source();
@@ -15,6 +15,35 @@
   $('fTok').onkeydown = e => { if (e.key === 'Enter') $('fAdd').click(); };
   list();
 
+  // ---- avvisi per tipo: ogni aereo di quel modello che entra nell'area ----
+  // nomi commerciali comuni -> inizio del codice ICAO
+  const ALIAS = { A380:'A388', A330:'A33', A340:'A34', A350:'A35', B737:'B73', B747:'B74', B757:'B75', B767:'B76', B777:'B77', B787:'B78' };
+  const types_ = () => { $('tyList').innerHTML = cfg.types.map(w => `<button class="chip" data-w="${esc(w)}" title="${tx('Rimuovi', 'Remove')}">${esc(w)}${icon('close', 12)}</button>`).join(''); };
+  $('tyList').onclick = e => { const w = e.target.closest('[data-w]')?.dataset.w; if (w) { cfg.types = cfg.types.filter(x => x !== w); save(); types_(); } };
+  $('tyAdd').onclick = () => {
+    const w = $('tyTok').value.toUpperCase().replace(/[^A-Z0-9]/g, '');   // C-17 -> C17
+    if (w.length >= 2 && !cfg.types.includes(w)) { cfg.types.push(w); save(); types_(); }
+    $('tyTok').value = '';
+  };
+  $('tyTok').onkeydown = e => { if (e.key === 'Enter') $('tyAdd').click(); };
+  document.addEventListener('squawk:lang', types_);
+  types_();
+  window.squawkAlerts = () => cfg.types.length > 0 || cfg.watch.length > 0;
+  const typeSeen = new Map();   // hex -> ultima volta nell'area
+  function checkTypes() {
+    const now = Date.now(), fresh = [];
+    for (const p of planes.values()) {
+      const type = p.type || types[p.s[0]];
+      if (!type || !cfg.types.some(w => type.startsWith(ALIAS[w] || w))) continue;
+      if (!(now - typeSeen.get(p.s[0]) < 1800000)) fresh.push({ hex:p.s[0], cs:String(p.s[1] || '').trim(), reg:p.reg, type });
+      typeSeen.set(p.s[0], now);
+    }
+    // tanti insieme (appena aperta l'app): una notifica sola
+    if (fresh.length > 3) new Notification(tx(`${fresh.length} aerei dei tipi seguiti`, `${fresh.length} aircraft of watched types`), { body:fresh.slice(0, 6).map(a => `${a.type} ${a.reg || a.cs || a.hex}`).join(', ') }).onclick = () => window.api.showWindow();
+    else fresh.forEach(a => notify(`${a.type} ${tx('nell’area', 'in the area')}`, a));
+  }
+  setInterval(checkTypes, 5000);
+
   const ring = L.circle([0, 0], { className:'home', weight:1.5, fillOpacity:.06, interactive:false });
   const showRing = () => cfg.home ? ring.setLatLng(cfg.home).setRadius(cfg.radius * 1000).addTo(map) : ring.remove();
   $('fRad').value = cfg.radius;
@@ -24,13 +53,17 @@
 
   const seen = new Map(), inside = new Set(), alarms = new Set();
   const notify = (title, a, extra = '') => { new Notification(title, { body:[a.cs || a.hex, a.reg, a.type, extra].filter(Boolean).join(' · ') }).onclick = () => window.api.showWindow(); };
-  const watched = a => cfg.watch.some(w => (a.cs || '').startsWith(w) || (a.reg || '').replace(/-/g, '') === w.replace(/-/g, ''));
+  const bare = v => String(v || '').toUpperCase().replace(/-/g, '');   // I-BIKA e IBIKA sono la stessa registrazione
+  const watched = a => cfg.watch.some(w => (a.cs || '').startsWith(w) || bare(a.reg) === bare(w));
   function check(a) {
     if (/^7[567]00$/.test(a.squawk) && !alarms.has(a.hex + a.squawk)) { alarms.add(a.hex + a.squawk); notify(tx('Emergenza ', 'Emergency ') + a.squawk, a); }
     if (!watched(a)) return;
-    const was = seen.get(a.hex); seen.set(a.hex, a.gnd);
-    if (was === undefined) notify(tx('Aereo seguito trovato', 'Watched aircraft found'), a);
-    else if (was !== a.gnd) notify(a.gnd ? tx('Atterrato', 'Landed') : tx('Decollato', 'Took off'), a);
+    const now = Date.now(), was = seen.get(a.hex);
+    // nuovo, oppure tornato dopo mezz'ora di silenzio
+    if (!was || now - was.at > 1800000) { seen.set(a.hex, { gnd:a.gnd, at:now, flip:now }); notify(tx('Aereo seguito trovato', 'Watched aircraft found'), a); return; }
+    was.at = now;
+    // due fonti possono discordare per qualche secondo: un solo avviso al minuto per decollo e atterraggio
+    if (was.gnd !== a.gnd && now - was.flip > 60000) { was.gnd = a.gnd; was.flip = now; notify(a.gnd ? tx('Atterrato', 'Landed') : tx('Decollato', 'Took off'), a); }
   }
   async function overhead() {
     if (!cfg.home) return;
@@ -48,7 +81,7 @@
   }
   $('fNear').onclick = e => { const h = e.target.closest('[data-hex]')?.dataset.hex; if (h && planes.has(h)) select(h, true); };
   setInterval(overhead, 10000);
-  setInterval(() => planes.forEach(p => check({ hex:p.s[0], cs:String(p.s[1] || '').trim(), gnd:!!p.s[8], squawk:p.s[14] })), 5000);
+  setInterval(() => planes.forEach(p => check({ hex:p.s[0], cs:String(p.s[1] || '').trim(), reg:p.reg, type:p.type || types[p.s[0]], gnd:!!p.s[8], squawk:p.s[14] })), 5000);
   let i = 0;
   setInterval(async () => {
     const full = cfg.watch.filter(w => w.length >= 4);

@@ -5,16 +5,21 @@
 
   // ---- filtri ----
   let saved = store.get('filters', {});
-  const read = () => ({ type:$('flType').value.trim().toUpperCase(), air:$('flAir').value.trim().toUpperCase(), alt:+$('flAlt').value || 0, heli:$('flHeli').checked });
-  const fill = f => { $('flType').value = f.type || ''; $('flAir').value = f.air || ''; $('flAlt').value = f.alt || ''; $('flHeli').checked = !!f.heli; sync(); };
+  const read = () => ({ type:$('flType').value.trim().toUpperCase(), air:$('flAir').value.trim().toUpperCase(), reg:$('flReg').value.trim().toUpperCase(), alt:+$('flAlt').value || 0, heli:$('flHeli').checked });
+  const fill = f => { $('flType').value = f.type || ''; $('flAir').value = f.air || ''; $('flReg').value = f.reg || ''; $('flAlt').value = f.alt || ''; $('flHeli').checked = !!f.heli; sync(); };
   const options = () => { $('flSaved').innerHTML = `<option value="">${tx('Scegli un filtro', 'Choose a filter')}</option>` + Object.keys(saved).map(n => `<option>${esc(n)}</option>`).join(''); };
   const base = matches;
+  // "I-" è un prefisso di nazione; una registrazione intera vale con o senza trattino; più voci separate da virgola
+  const bare = v => v.replace(/-/g, '');
+  const regOk = (p, list) => { const r = (p.reg || '').toUpperCase(); return list.split(/[,\s]+/).filter(Boolean).some(w => r.startsWith(w) || bare(r) === bare(w)); };
+  // operatore: sigla ICAO del volo, nome della compagnia oppure operatore registrato nel database
+  const opOk = (p, q) => { const cs = (p.s[1] || '').trim(); return cs.startsWith(q) || [airlineOf(cs)?.name, p.op].some(n => (n || '').toUpperCase().includes(q)); };
   matches = p => {
     if (!base(p)) return false;
     const f = read(), s = p.s;
-    return s[0] === selected || ((!f.type || (p.type || types[s[0]] || '').startsWith(f.type)) && (!f.air || (s[1] || '').startsWith(f.air)) && (!f.alt || (s[7] || 0) * 3.281 >= f.alt) && (!f.heli || kindFor(p) === 'heli'));
+    return s[0] === selected || ((!f.type || (p.type || types[s[0]] || '').startsWith(f.type)) && (!f.air || opOk(p, f.air)) && (!f.reg || regOk(p, f.reg)) && (!f.alt || (s[7] || 0) * 3.281 >= f.alt) && (!f.heli || kindFor(p) === 'heli'));
   };
-  for (const id of ['flType', 'flAir', 'flAlt', 'flHeli']) $(id).addEventListener('input', sync);
+  for (const id of ['flType', 'flAir', 'flReg', 'flAlt', 'flHeli']) $(id).addEventListener('input', sync);
   $('flSaved').onchange = () => { const n = $('flSaved').value; if (n) { $('flName').value = n; fill(saved[n]); } };
   $('flSave').onclick = () => { const n = $('flName').value.trim(); if (n) { saved[n] = read(); store.set('filters', saved); options(); $('flSaved').value = n; } };
   $('flDel').onclick = () => { delete saved[$('flSaved').value]; store.set('filters', saved); options(); };
@@ -58,8 +63,9 @@
     const hex = selected, p = planes.get(hex); if (!p) { $('dStats').textContent = t('diaryNone'); return; }
     const photo = $('photo')?.src || '';
     const a = (await window.api.nearby({ lat:p.s[6], lon:p.s[5], radius:10 }))?.find(x => x.hex === hex);
-    log.push({ hex, cs:(p.s[1] || '').trim(), reg:a?.reg || '', type:a?.type || types[hex] || '', photo, at:Date.now() });
+    log.push({ hex, cs:(p.s[1] || '').trim(), reg:a?.reg || p.reg || '', type:a?.type || p.type || types[hex] || '', photo, at:Date.now() });
     store.set('diary', log); diary();
+    document.dispatchEvent(new CustomEvent('squawk:diary'));
   };
   $('dCsv').onclick = () => download('diario.csv', 'data,hex,matricola,volo,tipo\n' + log.map(e => [new Date(e.at).toISOString(), e.hex, e.reg, e.cs, e.type].join()).join('\n'));
   diary();

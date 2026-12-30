@@ -59,7 +59,8 @@ function renderFeed() {
 }
 function tick() {
   const now = Date.now();
-  if (!document.hidden && !polling && now >= nextAt) poll();
+  // a finestra nascosta si scarica solo se ci sono avvisi attivi, al massimo una volta al minuto per risparmiare crediti
+  if (!polling && now >= nextAt && (!document.hidden || (window.squawkAlerts?.() && now - lastReq >= 60000))) poll();
   const total = Math.max(nextAt - lastReq, 1), left = Math.max(nextAt - now, 0);
   $('bar').style.transform = `scaleX(${polling ? 1 : clamp(1 - left/total, 0, 1)})`;
   $('cdt').textContent = polling ? t('updating') : t('nextIn', { s:Math.ceil(left/1000) });

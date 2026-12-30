@@ -33,6 +33,7 @@
         <button role="tab" data-tab="filters" data-i18n="tFilters"></button>
         <button role="tab" data-tab="alerts" data-i18n="tAlerts"></button>
         <button role="tab" data-tab="log" data-i18n="tLog"></button>
+        <button role="tab" data-tab="count" data-i18n="tCount"></button>
       </nav>
 
       <section class="rack" data-bay="flights">
@@ -111,6 +112,7 @@
           <h3 data-i18n="fltTitle"></h3>
           <label class="lab"><span data-i18n="flType"></span><input id="flType" type="text" data-i18n-ph="flTypePh" autocomplete="off" spellcheck="false"></label>
           <label class="lab"><span data-i18n="flAir"></span><input id="flAir" type="text" data-i18n-ph="flAirPh" autocomplete="off" spellcheck="false"></label>
+          <label class="lab"><span data-i18n="flReg"></span><input id="flReg" type="text" data-i18n-ph="flRegPh" autocomplete="off" spellcheck="false"></label>
           <label class="lab"><span data-i18n="flAlt"></span><input id="flAlt" type="text" inputmode="numeric" data-i18n-ph="flAltPh" autocomplete="off"></label>
           <label class="tg"><span data-i18n="flHeli"></span><input type="checkbox" role="switch" id="flHeli"></label>
           <p class="note" data-i18n="flNote"></p>
@@ -125,6 +127,12 @@
 
       <section class="pad" data-bay="alerts" hidden>
         <div class="sec">
+          <h3 data-i18n="tyTitle"></h3>
+          <div class="fld"><input id="tyTok" type="text" data-i18n-ph="tyPh" data-i18n-label="tyPh" autocomplete="off" spellcheck="false"><button class="btn" id="tyAdd" data-i18n="watchAdd"></button></div>
+          <div id="tyList" class="chips"></div>
+          <p class="note" data-i18n="tyNote"></p>
+        </div>
+        <div class="sec">
           <h3 data-i18n="watchTitle"></h3>
           <div class="fld"><input id="fTok" type="text" data-i18n-ph="watchPh" data-i18n-label="watchPh" autocomplete="off" spellcheck="false"><button class="btn" id="fAdd" data-i18n="watchAdd"></button></div>
           <div id="fList" class="chips"></div>
@@ -137,6 +145,16 @@
             <select id="fRad" data-i18n-label="overRadius"><option value="5">5 km</option><option value="10">10 km</option><option value="20">20 km</option><option value="50">50 km</option></select></div>
           <div id="fNear" class="stack"></div>
         </div>
+      </section>
+
+      <section class="pad" data-bay="count" hidden>
+        <div class="seg" id="cntSrc">
+          <button data-src="live" class="on" data-i18n="cntLive"></button>
+          <button data-src="diary" data-i18n="tLog"></button>
+        </div>
+        <p class="note" id="cntSum" role="status"></p>
+        <div class="sec"><h3 data-i18n="cntTypes"></h3><ol class="tally" id="cntTypes"></ol></div>
+        <div class="sec"><h3 data-i18n="cntAirlines"></h3><ol class="tally" id="cntAirlines"></ol></div>
       </section>
 
       <section class="pad" data-bay="log" hidden>
@@ -153,10 +171,19 @@
   <div id="tools">
     <select id="x3d" data-i18n-label="alt3d" hidden><option value="1" data-i18n="alt3d1"></option><option value="3" selected data-i18n="alt3d3"></option><option value="6" data-i18n="alt3d6"></option></select>
     <div class="flip" id="viewFlip"><button data-view="2d" class="on">2D</button><button data-view="3d">3D</button></div>
+    <button class="tool" id="rpOpen" data-i18n="rpOpen"></button>
     <button class="tool" id="openSettings"><span data-icon="sliders"></span><span data-i18n="settings"></span></button>
   </div>
 
   <button id="back" class="tool" hidden></button>
+
+  <div id="replay" role="group" aria-label="Replay" hidden>
+    <button class="btn" id="rpPlay"></button>
+    <input id="rpPos" type="range" step="1" data-i18n-label="rpPos">
+    <output id="rpTime"></output>
+    <select id="rpSpeed" data-i18n-label="rpSpeed"><option value="5">5×</option><option value="15" selected>15×</option><option value="60">60×</option></select>
+    <button class="btn primary" id="rpLive" data-i18n="rpLive"></button>
+  </div>
 
   <!-- scheda del volo: una strip grande, poi foto, comandi e tre schede -->
   <article id="card" hidden>
@@ -286,6 +313,7 @@
         <span class="cel new"><b id="upTo"></b><small data-i18n="upNew"></small></span>
       </div>
     </div>
+    <div id="upWhat" hidden><h3 data-i18n="upWhat"></h3><ul id="upNotes" tabindex="0"></ul></div>
     <p id="upText" data-i18n="upText"></p>
     <div class="acts end"><button class="btn" id="upLater" data-i18n="upLater"></button><button class="btn primary" id="upGo" data-i18n="upGo"></button></div>
   </div>
@@ -308,7 +336,9 @@
 <script src="renderer/weather.js"></script>
 <script src="renderer/follow.js"></script>
 <script src="renderer/tools.js"></script>
+<script src="renderer/counter.js"></script>
 <script src="renderer/view3d.js"></script>
+<script src="renderer/replay.js"></script>
 <script src="renderer/lock.js"></script>
 <script src="renderer/search.js"></script>
 <script src="renderer/update.js"></script>

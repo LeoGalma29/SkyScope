@@ -387,7 +387,7 @@ document.body.classList.toggle('zl', map.getZoom() >= 7);
 const regSeen = new WeakSet();
 let regBusy = false;
 async function regTick() {
-  if (regBusy || document.hidden) return;
+  if (regBusy) return;   // anche a finestra nascosta: gli avvisi per registrazione ne hanno bisogno
   const todo = [...planes.values()].filter(p => !regSeen.has(p));
   if (!todo.length) return;
   regBusy = true;
@@ -396,7 +396,8 @@ async function regTick() {
     if (!found) return;   // database non ancora disponibile
     for (const p of todo) {
       regSeen.add(p);
-      const [reg, type] = found[p.s[0]] || [];
+      const [reg, type, op] = found[p.s[0]] || [];
+      if (op) p.op = op;
       if (reg) p.reg = reg;
       if (type) p.type ||= type;
       if (p.shown && (reg || type)) { updateMarker(p); refreshStrip(p); }
