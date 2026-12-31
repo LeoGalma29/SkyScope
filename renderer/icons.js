@@ -14,6 +14,7 @@ const ICONS = {
   right:   '<path d="M7.5 4l6 6-6 6"/>',
   to:      '<path d="M3 10h13M11.5 5.5 16 10l-4.5 4.5"/>',
   world:   '<circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3c2.6 2.2 2.6 11.8 0 14M10 3c-2.6 2.2-2.6 11.8 0 14"/>',
+  target:  '<circle cx="10" cy="10" r="4.5"/><path d="M10 2v3M10 15v3M2 10h3M15 10h3"/><circle cx="10" cy="10" r="1"/>',
   warn:    '<path d="M10 3 18 16.5H2L10 3zM10 8.5v3.5M10 14.2v.3"/>'
 };
 const icon = (name, size = 18) => `<svg class="ic" viewBox="0 0 20 20" width="${size}" height="${size}" aria-hidden="true">${ICONS[name] || ''}</svg>`;

@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('api', {
   wxSigmet: () => ipcRenderer.invoke('wx-sigmet'),
   fetchStates: (bbox) => ipcRenderer.invoke('fetch-states', bbox),
   flightInfo: (hex, callsign, lat, lon, ground, heading) => ipcRenderer.invoke('flight-info', { hex, callsign, lat, lon, ground, heading }),
+  routeLookup: (callsign) => ipcRenderer.invoke('route-lookup', callsign),
   keyStatus: () => ipcRenderer.invoke('key-status'),
   setKey: (k) => ipcRenderer.invoke('set-key', k),
   setOpenSky: (id, secret) => ipcRenderer.invoke('set-opensky', { id, secret }),

@@ -435,6 +435,23 @@ ipcMain.handle('flight-info', async (_e, { hex, callsign, lat, lon, ground, head
   return v;
 });
 
+// ---- rotta leggera per callsign: compagnia e aeroporti, senza foto né tracciato ----
+// Serve all'elenco "sopra questo punto" della vista 3D, dove basta la tratta base.
+const quickRoutes = new Map();
+ipcMain.handle('route-lookup', async (_e, callsign) => {
+  const cs = String(callsign || '').trim().replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  if (!cs || cs.length < 3 || cs.length > 10) return null;
+  const hit = quickRoutes.get(cs);
+  if (hit && Date.now() - hit.t < 10 * 60 * 1000) return hit.v;
+  const j = await getJson(`https://api.adsbdb.com/v0/callsign/${encodeURIComponent(cs)}`);
+  const fr = j?.response?.flightroute;
+  const ap = x => x ? { iata: x.iata_code || null, icao: x.icao_code || null, name: x.name || null, city: x.municipality || null } : null;
+  const v = fr ? { airline: fr.airline?.name || null, origin: ap(fr.origin), dest: ap(fr.destination) } : null;
+  quickRoutes.set(cs, { t: Date.now(), v });
+  if (quickRoutes.size > 400) quickRoutes.delete(quickRoutes.keys().next().value);
+  return v;
+});
+
 // ---- tipo di aeromobile (ICAO) per scegliere l'icona ----
 ipcMain.handle('type-lookup', async (_e, hex) => {
   if (!/^[0-9a-fA-F]{6}$/.test(String(hex))) return { error: 'hex' };

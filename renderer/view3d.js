@@ -2,12 +2,16 @@
 (() => {
   const tx = (it, en) => LANG === 'it' ? it : en;
   const box = document.createElement('div'); box.id = 'v3d'; box.hidden = true;
-  box.innerHTML = '<div id="c3d"></div><div id="m3d"></div><div id="e3d" role="alert"></div>';
+  box.innerHTML = '<div id="c3d"></div><div id="m3d"></div><div id="e3d" role="alert"></div><aside id="above3d" hidden></aside>';
   $('map').after(box);
   let m, ready = false, path = null, fitted, built = '', builtZoom = 0, relief = true;
   const css = document.createElement('style'); css.textContent = 'body.is3d #map{visibility:hidden}'; document.head.append(css);
   const color = ['interpolate', ['linear'], ['get', 'a'], ...STOPS.bright.flatMap(([ft, c]) => [ft / 3.281, `rgb(${c})`])];
   const empty = { type:'FeatureCollection', features:[] };
+  // "sopra questo punto": aerei in volo entro un raggio dal punto scelto sulla mappa 3D
+  const ABOVE_KM = 20;
+  let pickMode = false, picked = null, abKey = '';
+  const routes = new Map();   // callsign -> rotta (null = non trovata) oppure 'loading'
 
   const fail = msg => { $('e3d').textContent = tx('Vista 3D non disponibile: ', '3D view unavailable: ') + msg; };
   // scia e aerei disegnati a quota sul livello del mare; con "quota reale" anche i rilievi sono in scala 1:1
@@ -120,15 +124,25 @@ void main() { gl_Position = projectTileFor3D(a_pos.xy, a_pos.z); v_col = a_col; 
       m.addSource('dem', { type:'raster-dem', encoding:'terrarium', tileSize:256, maxzoom:11,
         tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], attribution:'Terrain Tiles (Mapzen, AWS Open Data)' });
       m.setTerrain(terrain());
+      // segnaposto del punto scelto: colonnina gialla dal suolo fino alla quota più alta trovata
+      m.addSource('pickpt', { type:'geojson', data:empty });
+      m.addSource('pickcol', { type:'geojson', data:empty });
+      m.addLayer({ id:'pickcol', type:'fill-extrusion', source:'pickcol', paint:{ 'fill-extrusion-color':'#ffe45c', 'fill-extrusion-opacity':.28, 'fill-extrusion-base':0, 'fill-extrusion-height':['get', 'h'] } });
       m.addLayer(skyLayer);
       m.addSource('planes', { type:'geojson', data:empty });   // quasi invisibile: serve solo per il clic
       m.addLayer({ id:'planes', type:'fill-extrusion', source:'planes', paint:{ 'fill-extrusion-opacity':.01, 'fill-extrusion-color':['case', ['get', 'sel'], '#ffe45c', color], 'fill-extrusion-base':['get', 'b'], 'fill-extrusion-height':['get', 'h'] } });
+      m.addLayer({ id:'pickpt', type:'circle', source:'pickpt', paint:{ 'circle-radius':6, 'circle-color':'#ffe45c', 'circle-stroke-color':'#16201c', 'circle-stroke-width':1.5, 'circle-pitch-alignment':'map' } });
       // trascinando si smette di inseguire; ruotare e zoomare resta possibile
       m.on('dragstart', () => { if (following) { following = false; refreshCard(); } });
-      m.on('click', 'planes', e => { select(e.features[0].properties.hex, true); });
+      m.on('click', 'planes', e => { if (pickMode) setPickMode(false); select(e.features[0].properties.hex, true); });
+      m.on('click', e => {
+        if (!pickMode) return;
+        if (m.getLayer('planes') && m.queryRenderedFeatures(e.point, { layers:['planes'] }).length) return;   // il clic era su un aereo
+        pickAt(e.lngLat.lat, e.lngLat.lng);
+      });
       m.on('mouseenter', 'planes', () => m.getCanvas().style.cursor = 'pointer');
-      m.on('mouseleave', 'planes', () => m.getCanvas().style.cursor = '');
-      ready = true; draw(); drawPlanes();
+      m.on('mouseleave', 'planes', () => m.getCanvas().style.cursor = pickMode ? 'crosshair' : '');
+      ready = true; draw(); drawPlanes(); if (picked) renderAbove();
       // la mappa 2D (sotto) segue la telecamera: è la sua area a decidere quali aerei scaricare
       let wait;
       m.on('moveend', () => { clearTimeout(wait); wait = setTimeout(() => {
@@ -142,6 +156,7 @@ void main() { gl_Position = projectTileFor3D(a_pos.xy, a_pos.z); v_col = a_col; 
       const on = m.getZoom() >= 6;   // da lontano i rilievi non si vedono e costano molto
       if (on !== relief) { relief = on; m.setTerrain(on ? terrain() : null); built = ''; }
       if (Math.abs(m.getZoom() - builtZoom) > .6) { draw(); drawPlanes(); }
+      if (picked) drawPick();
     });
   }
   // quota del terreno (già accentuata) sotto un punto: le altezze restano riferite al livello del mare
@@ -222,6 +237,130 @@ void main() { gl_Position = projectTileFor3D(a_pos.xy, a_pos.z); v_col = a_col; 
     m.getSource('planes').setData({ type:'FeatureCollection', features });
     mesh.craft.v = craft; upload('craft');
   }
+  // ---------- aerei sopra un punto scelto sulla mappa 3D ----------
+  const distKm = (a, b) => {
+    const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+    const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+    return 12742 * Math.asin(Math.min(1, Math.sqrt(x)));
+  };
+  function aboveList() {
+    if (!picked) return [];
+    const out = [];
+    for (const p of planes.values()) {
+      if (p.s[8] || !p.disp) continue;
+      const d = distKm(picked, p.disp);
+      if (d <= ABOVE_KM) out.push({ p, d });
+    }
+    return out.sort((a, b) => a.d - b.d);
+  }
+  function drawPick() {
+    if (!ready || !m) return;
+    const pt = m.getSource('pickpt'), col = m.getSource('pickcol');
+    if (!pt || !col) return;
+    if (!picked) { pt.setData(empty); col.setData(empty); return; }
+    const { lat, lon } = picked, cos = Math.cos(lat * Math.PI / 180);
+    const px = 40075016 * cos / (512 * 2 ** m.getZoom());
+    const hw = Math.max(px * 1.4, 12), dLat = hw / 111320, dLon = hw / (111320 * Math.max(cos, .01));
+    const top = Math.max(3000, ...aboveList().map(a => altOf(a.p.s) || 0)) * scale();
+    const g = ground(lon, lat);
+    pt.setData({ type:'Feature', properties:{}, geometry:{ type:'Point', coordinates:[lon, lat] } });
+    col.setData({ type:'Feature', properties:{ h: Math.max(200, top - g) }, geometry:{ type:'Polygon', coordinates:[[[lon - dLon, lat - dLat], [lon + dLon, lat - dLat], [lon + dLon, lat + dLat], [lon - dLon, lat + dLat], [lon - dLon, lat - dLat]]] } });
+  }
+  function routeOf(p, cs) {
+    const inf = infos.get(p.s[0]);
+    if (inf && inf !== 'loading') {
+      const sc = inf.schedule && !inf.schedule.error ? inf.schedule : null;
+      const origin = sc?.dep || inf.route?.origin, dest = sc?.arr || inf.route?.dest;
+      if (origin || dest) return { origin, dest };
+    }
+    const r = routes.get(cs);
+    return r && r !== 'loading' ? r : null;
+  }
+  function needRoute(cs) {
+    if (!cs || routes.has(cs)) return;
+    routes.set(cs, 'loading');
+    window.api.routeLookup(cs).then(r => { routes.set(cs, r || null); if (picked) renderAbove(); }).catch(() => routes.set(cs, null));
+  }
+  function ensureAbove() {
+    const el = $('above3d');
+    if (el.dataset.ready) return el;
+    el.dataset.ready = '1';
+    el.innerHTML = `<header><div class="ab-head"><h3 id="abTitle"></h3><span id="abCoord" class="ab-coord"></span></div>
+      <button class="ibtn" data-ab="close" aria-label="${esc(t('close'))}" title="${esc(t('close'))}">${icon('close')}</button></header>
+      <div class="ab-body"><p class="note" id="abNote"></p><div class="stack" id="abList"></div></div>`;
+    el.addEventListener('click', e => {
+      if (e.target.closest('[data-ab="close"]')) { closeAbove(); return; }
+      const b = e.target.closest('[data-hex]');
+      if (b) { select(b.dataset.hex, true); setTimeout(placeAbove, 360); }
+    });
+    return el;
+  }
+  function placeAbove() {
+    const el = $('above3d'); if (!el || el.hidden) return;
+    const i = insets();
+    el.style.setProperty('--ab-shift', ((i.l - i.r) / 2) + 'px');
+    el.style.width = Math.min(392, Math.max(220, innerWidth - i.l - i.r - 24)) + 'px';
+  }
+  function renderAbove() {
+    if (!m) return;
+    const el = ensureAbove();
+    if (!pickMode && !picked) { el.hidden = true; return; }
+    el.hidden = false; placeAbove();
+    $('abTitle').textContent = pickMode ? t('pick3d') : t('aboveTitle');
+    $('abCoord').textContent = picked && !pickMode ? `${picked.lat.toFixed(3)}, ${picked.lon.toFixed(3)} · ${t('aboveNote', { r: ABOVE_KM })}` : '';
+    const note = $('abNote'), listEl = $('abList');
+    if (pickMode) { note.textContent = t('aboveHint'); if (abKey !== 'hint') { abKey = 'hint'; listEl.innerHTML = ''; } drawPick(); return; }
+    const list = aboveList();
+    note.textContent = list.length ? '' : t('aboveNone', { r: ABOVE_KM });
+    const code = x => x ? (x.iata || x.icao || '?') : '?';
+    const html = list.map(({ p, d }) => {
+      const s = p.s, hex = s[0], cs = String(s[1] || '').trim(), alt = altOf(s);
+      const inf = infos.get(hex), info = inf && inf !== 'loading' ? inf : null;
+      const ai = airlineOf(cs), rr = routes.get(cs);
+      const airline = ai?.name || (rr && rr !== 'loading' ? rr.airline : '') || info?.aircraft?.owner || p.op || '';
+      const type = p.type || types[hex] || info?.aircraft?.icaoType || '';
+      const reg = p.reg || info?.aircraft?.reg || '';
+      const route = routeOf(p, cs);
+      if (!route && cs) needRoute(cs);
+      const routeTxt = route ? `${code(route.origin)} → ${code(route.dest)}` : (cs && routes.get(cs) === 'loading' ? '…' : '? → ?');
+      const acTxt = [type, reg].filter(Boolean).join(' · ');
+      const cap = altColor(alt, false, 'deep');
+      return `<button class="slip" data-hex="${esc(hex)}" style="--cap:${cap}">
+        <span class="s-w"><b>${esc(cs || hex.toUpperCase())}${airline ? ` <span class="ab-air">· ${esc(airline)}</span>` : ''}</b>
+        <small>${esc(acTxt || t('k_' + kindFor(p)))} · ${esc(routeTxt)}</small></span>
+        <span class="s-s"><b>${esc(alt == null ? '—' : U.alt(alt))}</b>${esc(nf(d, 1))} km</span>
+      </button>`;
+    }).join('');
+    if (html !== abKey) { abKey = html; listEl.innerHTML = html; }
+    drawPick();
+  }
+  function setPickMode(on) {
+    pickMode = !!on;
+    $('pick3d').setAttribute('aria-pressed', pickMode ? 'true' : 'false');
+    if (m) m.getCanvas().style.cursor = pickMode ? 'crosshair' : '';
+    const el = $('above3d');
+    if (el) el.hidden = !(pickMode || picked);
+    if (pickMode || picked) renderAbove();
+  }
+  function pickAt(lat, lon) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    picked = { lat, lon }; abKey = '';
+    setPickMode(false);
+  }
+  function closeAbove() {
+    picked = null; abKey = '';
+    const el = $('above3d'); if (el) el.hidden = true;
+    setPickMode(false);
+    drawPick();
+  }
+  $('pick3d').onclick = () => {
+    if (box.hidden) return;
+    if (pickMode) { closeAbove(); return; }
+    picked = null; abKey = ''; drawPick();
+    setPickMode(true);
+  };
+  window.addEventListener('resize', placeAbove);
+  document.addEventListener('squawk:lang', () => { if (picked || pickMode) { abKey = ''; renderAbove(); } });
   // inseguimento 3D: il centro va spostato oltre l'aereo, perché è disegnato in quota
   setInterval(() => {
     const p = planes.get(selected);
@@ -241,16 +380,18 @@ void main() { gl_Position = projectTileFor3D(a_pos.xy, a_pos.z); v_col = a_col; 
   }
   $('viewFlip').onclick = e => {
     const v = e.target.closest('[data-view]')?.dataset.view; if (!v || (v === '3d') !== box.hidden) return;
-    box.hidden = v !== '3d'; $('x3d').hidden = box.hidden; document.body.classList.toggle('is3d', !box.hidden);
+    box.hidden = v !== '3d'; $('x3d').hidden = box.hidden; $('pick3d').hidden = box.hidden; document.body.classList.toggle('is3d', !box.hidden);
     $('viewFlip').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
-    if (box.hidden) return;
+    if (box.hidden) { if (pickMode) setPickMode(false); return; }
     if (!m) { try { init(); } catch (e) { m = null; fail(e.message); } }
     else { m.resize(); m.jumpTo({ center:[map.getCenter().lng, map.getCenter().lat], zoom:Math.max(1.5, map.getZoom() - 1) }); }
     if (!m) return;
     fitted = null; refresh();
+    if (picked || pickMode) renderAbove();
   };
-  $('x3d').onchange = () => { if (ready && relief) m.setTerrain(terrain()); built = ''; draw(); drawPlanes(); };
+  $('x3d').onchange = () => { if (ready && relief) m.setTerrain(terrain()); built = ''; draw(); drawPlanes(); drawPick(); };
   setInterval(drawPlanes, 2000);
+  setInterval(() => { if (!box.hidden && (picked || pickMode)) renderAbove(); }, 2000);
   let last;
   setInterval(() => { if (selected !== last) { last = selected; path = null; draw(); refresh(); } }, 1000);
   setInterval(refresh, 5000);
